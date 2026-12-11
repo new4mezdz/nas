@@ -10,7 +10,7 @@
   <script src="/static/vendor/axios.min.js"></script>
   <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
 
-  <!-- ====== 新增：PWA 支持 ====== -->
+  <!-- PWA -->
 
   <!-- PWA 清单文件 -->
   <link rel="manifest" href="/static/pwa/manifest.json">
@@ -103,7 +103,7 @@
   </style>
 </head>
 
-<!-- ====== PWA JavaScript 在这里 ====== -->
+<!-- PWA 事件处理 -->
 <script>
 // ====== PWA 功能脚本 ======
 
@@ -141,32 +141,21 @@ if ('serviceWorker' in navigator) {
 
 // 显示更新通知
 function showUpdateNotification() {
-  // 如果 Vue 应用已加载，使用 Vue 的消息系统
+  let delay = 2000;
   if (window.app && window.app.infoMessage !== undefined) {
     window.app.infoMessage = '发现新版本！';
-
-    // 3秒后询问是否更新
-    setTimeout(() => {
-      if (confirm('🔄 发现新版本，是否立即更新？')) {
-        navigator.serviceWorker.getRegistration().then(reg => {
-          if (reg && reg.waiting) {
-            reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-          }
-        });
-      }
-    }, 1000);
-  } else {
-    // 降级方案：直接询问
-    setTimeout(() => {
-      if (confirm('🔄 发现新版本，是否立即更新？')) {
-        navigator.serviceWorker.getRegistration().then(reg => {
-          if (reg && reg.waiting) {
-            reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-          }
-        });
-      }
-    }, 2000);
+    delay = 1000;
   }
+
+  setTimeout(() => {
+    if (confirm('🔄 发现新版本，是否立即更新？')) {
+      navigator.serviceWorker.getRegistration().then(reg => {
+        if (reg && reg.waiting) {
+          reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        }
+      });
+    }
+  }, delay);
 }
 
 // PWA 安装提示
@@ -670,7 +659,7 @@ console.log('PWA 状态:', {
               <td class="text-center">
                 <input type="checkbox" v-model="selectedFiles" :value="item.name" />
               </td>
-              <!-- 修复后的文件名显示（支持重命名） -->
+              <!-- 文件名和重命名输入框 -->
               <td>
                 <!-- 重命名模式：显示输入框 -->
                 <div v-if="renaming === item.name" class="flex items-center space-x-2">
@@ -755,7 +744,7 @@ console.log('PWA 状态:', {
           <template v-else-if="previewType === 'audio'">
             <audio :src="previewUrl" controls class="w-full" />
           </template>
-          <!-- PDF预览模板保持不变 -->
+          <!-- PDF 预览 -->
           <template v-else-if="previewType === 'pdf'">
             <iframe :src="previewUrl" class="w-full h-[70vh]" frameborder="0"></iframe>
           </template>

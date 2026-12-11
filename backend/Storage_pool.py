@@ -13,7 +13,6 @@ POOL_DIR_NAME = ".pool"  # 每个磁盘下的池目录
 
 def get_config_path():
     """获取配置文件路径（和 ec_config.json 同级）"""
-    # 根据你的项目调整这个路径
     return os.path.join(os.path.dirname(__file__), POOL_CONFIG_FILE)
 
 
@@ -348,7 +347,6 @@ def select_disk(config: dict, volume_name: str, file_size: int = 0) -> str:
         # 按剩余百分比 (free_ratio) 倒序排列 -> 剩余率最高的排前面
         candidates.sort(key=lambda x: x["free_ratio"], reverse=True)
 
-        # (可选) 打印调试信息，方便你在控制台看到它选了哪个
         best = candidates[0]
         # print(f"⚖️ 平衡模式: 选择 {best['path']} (剩余率: {best['free_ratio']*100:.1f}%)")
 
@@ -441,7 +439,6 @@ def add_file(volume_name: str, subpath: str, filename: str,
     """
     添加文件到逻辑卷（上传用）
     """
-    # 1. 在最开始加载一次配置
     config = load_config()
 
     if volume_name not in config.get("volumes", {}):
@@ -449,7 +446,6 @@ def add_file(volume_name: str, subpath: str, filename: str,
 
     vol = config["volumes"][volume_name]
 
-    # ========== 新增：配额检查 ==========
     quota = vol.get("quota", 0)
     if quota > 0:
         # 计算当前卷已用空间
@@ -466,7 +462,6 @@ def add_file(volume_name: str, subpath: str, filename: str,
                 f"超出逻辑卷配额限制（已用 {used_gb:.2f} GB / 配额 {quota_gb:.2f} GB，"
                 f"本次上传 {file_mb:.2f} MB）"
             )
-    # ====================================
 
     # 构建虚拟路径
     if subpath:
@@ -479,8 +474,7 @@ def add_file(volume_name: str, subpath: str, filename: str,
     if virtual_path in config.get("files", {}):
         raise Exception(f"文件 {virtual_path} 已存在")
 
-    # 2. 调用 select_disk 时传入 config 对象
-    #    这样 select_disk 修改的轮询索引会直接作用于这个 config 对象
+    # 选盘和记录文件使用同一份配置，轮询索引随文件记录一起保存。
     disk = select_disk(config, volume_name, len(file_data))
 
     # 构建物理路径
@@ -506,7 +500,6 @@ def add_file(volume_name: str, subpath: str, filename: str,
         "mtime": int(time.time())
     }
 
-    # 3. 最后统一保存 (包含新文件记录 + 更新后的轮询索引)
     save_config(config)
 
     return {

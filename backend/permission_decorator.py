@@ -1,4 +1,3 @@
-# 文件: backend/permission_decorator.py (完整修复版)
 
 from functools import wraps
 from flask import session, jsonify, request, g
@@ -64,13 +63,11 @@ def permission_required(required_permission):
     def decorator(f):
         @wraps(f)
         def decorated_function(*args, **kwargs):
-            # ✅ 方案1: 来自管理端的请求，直接信任
             secret = request.headers.get('X-NAS-Secret')
             if secret == NAS_SHARED_SECRET:
                 # 管理端已验证过用户登录和权限，直接放行
                 return f(*args, **kwargs)
 
-            # ✅ 方案2: 检查本地 session (本地登录用户)
             if 'user' in g and hasattr(g, 'user'):
                 user_permission = session.get('file_permission', 'readonly')
 
@@ -79,7 +76,7 @@ def permission_required(required_permission):
                 else:
                     return jsonify({'error': '权限不足'}), 403
 
-            # ✅ 方案3: 检查 Header 中的用户名并向管理端验证
+            # 没有本地会话时，向管理端查询该用户的权限。
             username = request.headers.get('X-NAS-Username')
             if username:
                 perm_data = verify_user_permission_from_center(username)
@@ -88,7 +85,6 @@ def permission_required(required_permission):
                 else:
                     return jsonify({'error': '权限不足或验证失败'}), 403
 
-            # 如果都不满足，返回未授权
             return jsonify({'error': '未登录或未授权'}), 401
 
         return decorated_function

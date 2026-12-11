@@ -6,6 +6,16 @@ from common import get_db
 user_bp = Blueprint('user', __name__, url_prefix='/api')
 
 
+def _file_list_item(row, timestamp_column):
+    return {
+        'name': row['name'],
+        'path': row['path'],
+        'is_dir': bool(row['is_dir']),
+        'mtime': datetime.strptime(row[timestamp_column], '%Y-%m-%d %H:%M:%S').timestamp(),
+        'size': 0
+    }
+
+
 # ========== 收藏夹 API ==========
 
 @user_bp.route('/favorites', methods=['GET'])
@@ -20,15 +30,7 @@ def get_favorites():
         (user_id,)
     ).fetchall()
 
-    items = []
-    for r in rows:
-        items.append({
-            'name': r['name'],
-            'path': r['path'],
-            'is_dir': bool(r['is_dir']),
-            'mtime': datetime.strptime(r['created_at'], '%Y-%m-%d %H:%M:%S').timestamp(),
-            'size': 0
-        })
+    items = [_file_list_item(row, 'created_at') for row in rows]
     return jsonify({'items': items})
 
 
@@ -105,15 +107,7 @@ def get_recent():
         (user_id,)
     ).fetchall()
 
-    items = []
-    for r in rows:
-        items.append({
-            'name': r['name'],
-            'path': r['path'],
-            'is_dir': bool(r['is_dir']),
-            'mtime': datetime.strptime(r['accessed_at'], '%Y-%m-%d %H:%M:%S').timestamp(),
-            'size': 0
-        })
+    items = [_file_list_item(row, 'accessed_at') for row in rows]
     return jsonify({'items': items})
 
 

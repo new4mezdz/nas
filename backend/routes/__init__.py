@@ -5,7 +5,7 @@
 将所有 Blueprint 和初始化函数统一导出
 """
 
-from .user_routes import user_bp  # ← 删掉 init_user_routes
+from .user_routes import user_bp
 from .system_routes import system_bp, init_system_routes
 from .setup_routes import setup_bp, init_setup_routes
 from .auth_routes import auth_bp, init_auth_routes
@@ -17,7 +17,6 @@ from .ec_routes import ec_bp, init_ec_routes
 from .file_routes import file_bp, init_file_routes
 
 
-# 本地定义 init_user_routes
 def init_user_routes():
     """用户路由初始化（当前无需特殊配置）"""
     pass

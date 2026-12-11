@@ -26,10 +26,8 @@ def index():
     """首页 - 根据模式返回不同页面"""
     static_folder = current_app.static_folder or 'static'
 
-    if current_app.config.get('SETUP_MODE'):
-        response = make_response(send_from_directory(static_folder, "setup.html"))
-    else:
-        response = make_response(send_from_directory(static_folder, "desktop.html"))
+    page = "setup.html" if current_app.config.get('SETUP_MODE') else "desktop.html"
+    response = make_response(send_from_directory(static_folder, page))
 
     response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
     response.headers['Pragma'] = 'no-cache'

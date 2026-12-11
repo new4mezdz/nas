@@ -626,23 +626,18 @@
             });
         }
         
-        // 解析CSV内容
+        // 表格视图按逗号分列，引号内的逗号也作为分隔符。
         function parseCSV(content) {
-            const lines = content.split('\n');
-            const result = [];
-            
-            for (let i = 0; i < lines.length; i++) {
-                const line = lines[i].trim();
-                if (line === '') continue;
-                
-                // 简单的CSV解析（处理逗号分隔，但不处理引号内的逗号）
-                const cells = line.split(',').map(cell => cell.trim());
-                result.push(cells);
+            const rows = [];
+            for (const line of content.split('\n')) {
+                const trimmed = line.trim();
+                if (trimmed) {
+                    rows.push(trimmed.split(',').map(cell => cell.trim()));
+                }
             }
-            
-            return result;
+            return rows;
         }
-        
+
         // 显示CSV表格
         function displayCSVTable(data) {
             const table = document.getElementById('csvTable');
@@ -1077,9 +1072,7 @@
             log.scrollTop = log.scrollHeight;
         }
         
-        // 显示远程光标
         function showRemoteCursor(data) {
-            // 这里可以实现显示其他用户光标位置的功能
             console.log('远程光标:', data);
         }
         

@@ -106,15 +106,13 @@ def get_ec_status():
         if mount_point not in ["C:/", "D:/", "/"]:
             available_disks.add(_norm_abs(disk.get("mount")))
 
-    # ========== 新增：详细的磁盘状态 ==========
-        # ========== 详细的磁盘状态检测 ==========
         idx = load_json(_ctx['EC_IDX_PATH'], {"files": {}})
         has_files = len(idx.get("files", {})) > 0
 
         disk_status = []
         lost_disks = []
         replaced_disks = []
-        empty_disks = []  # 新增
+        empty_disks = []
         online_disks = []
 
         for disk in config_disks:
@@ -196,7 +194,7 @@ def get_ec_status():
         "online_disks": online_disks,
         "lost_disks": lost_disks,
         "replaced_disks": replaced_disks,
-        "empty_disks": empty_disks,  # 新增
+        "empty_disks": empty_disks,
         "can_rebuild": can_rebuild,
         "usable_bytes": usable_bytes,
         "available_new_disks": available_new_disks
@@ -304,8 +302,6 @@ def ec_batch_recover():
                     })
                     continue
 
-            # 方法2：通过检查encoded目录是否为空（兼容旧配置）
-                    # 方法2：通过检查encoded目录是否为空（兼容旧配置）
                     # 只有当索引中有文件时，空目录才说明是新硬盘
                     if not has_data and len(idx.get("files", {})) > 0:
                         current_serial = get_disk_serial(disk)
@@ -327,7 +323,6 @@ def ec_batch_recover():
             "need_disk_recovery": True
         }), 400
 
-    # ========== 原有的修复逻辑 ==========
     recovery_report = {
         "total_processed": 0,
         "successfully_recovered": 0,
@@ -748,7 +743,7 @@ def api_ec_config():
         "k": k,
         "m": m,
         "disks": disks_norm,
-        "disk_serials": disk_serials  # 新增：保存磁盘序列号
+        "disk_serials": disk_serials
     }
     save_json(_ctx['EC_CFG_PATH'], cfg)
 
@@ -1204,7 +1199,6 @@ def _capacity_estimate(disks, k):
         "k": k
     }
 
-# [新增] EC容量预估接口
 @ec_bp.route('/api/ec_estimate', methods=['POST'])
 @permission_required('fullcontrol')
 def api_ec_estimate():
@@ -1217,7 +1211,6 @@ def api_ec_estimate():
         return jsonify({"error": "缺少 k 或 disks 参数"}), 400
 
     try:
-        # 复用已有的 _capacity_estimate 帮助函数
         estimate = _capacity_estimate(disks, k)
         return jsonify(estimate)
     except Exception as e:

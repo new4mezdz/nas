@@ -162,7 +162,6 @@ import shutil
 import time
 
 # 需要排除的文件/目录（不参与同步）
-# 需要排除的文件/目录（不参与同步）
 EXCLUDE_PATTERNS = [
     '__pycache__',
     '.git',
@@ -271,7 +270,7 @@ def receive_update():
             return jsonify({'error': '没有收到更新包'}), 400
 
         do_backup = request.form.get('backup', '1') == '1'
-        auto_restart = request.form.get('auto_restart', '1') == '1'  # 新增参数
+        auto_restart = request.form.get('auto_restart', '1') == '1'
 
         # 获取客户端根目录
         backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -303,7 +302,6 @@ def receive_update():
 
         print(f"[UPDATE] 客户端更新完成")
 
-        # ========== 新增：自动重启 ==========
         if auto_restart:
             def delayed_restart():
                 time.sleep(2)  # 等待响应发送完成

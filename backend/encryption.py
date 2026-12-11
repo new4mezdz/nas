@@ -326,7 +326,6 @@ class EncryptionManager:
                 "password_hash": password_hash.hex()
             }
             self._save_config()
-            # ✅ 重新加载配置,确保内存和文件同步
             self.load_config()
             print(f"✅ 已为磁盘 {norm_drive} 配置加密")
 
@@ -355,7 +354,7 @@ class EncryptionManager:
     def encrypt_disk_permanently(self, drive_path: str, key: bytes, status_callback=None) -> dict:
         """
         永久加密一个磁盘上的所有明文文件。
-        (✅ 新增 status_callback 参数用于报告进度)
+        status_callback 接收盘符、状态消息和进度百分比。
         """
         norm_drive = _norm_abs(drive_path)
         if not key:
@@ -368,8 +367,7 @@ class EncryptionManager:
         failed_files = []
         total_files_to_scan = 0  # 粗略估计
 
-        # 为了提供粗略的百分比，我们先快速统计一下文件总数
-        # (这会消耗一些时间，但对于进度条是必要的)
+        # 预先统计文件数，用于估算进度。
         try:
             for root, dirs, files in os.walk(norm_drive):
                 dirs[:] = [d for d in dirs if
@@ -430,7 +428,7 @@ class EncryptionManager:
     def decrypt_disk_permanently(self, drive_path: str, password: str, status_callback=None) -> dict:
         """
         永久解密一个磁盘上的所有文件。
-        (✅ 新增 status_callback 参数用于报告进度)
+        status_callback 接收盘符、状态消息和进度百分比。
         """
         norm_drive = _norm_abs(drive_path)
 
@@ -502,12 +500,10 @@ class EncryptionManager:
         # 3. 操作完成后,立即将密钥从内存中移除
         self.lock(norm_drive)
 
-        # 4. ✅ 删除加密配置(完全移除加密)
         if norm_drive in self.disk_configs:
             del self.disk_configs[norm_drive]
             self._save_config()
             print(f"🗑️  已删除磁盘 {norm_drive} 的加密配置")
-            # ✅ 重新加载配置,确保内存和文件同步
             self.load_config()
 
         if status_callback:

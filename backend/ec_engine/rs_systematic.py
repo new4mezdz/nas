@@ -1,4 +1,3 @@
-# ec_engine/rs_systematic.py
 from typing import List, Optional
 from reedsolo import RSCodec
 import os
@@ -31,8 +30,6 @@ def encode(data: bytes, k: int, m: int) -> List[bytes]:
 
     return data_shards + [bytes(p) for p in parity_shards]
 
-
-# ec_engine/rs_systematic.py
 
 def decode(shards: List[Optional[bytes]], k: int, m: int, shard_size: int, original_size: int) -> bytes:
     """
@@ -71,28 +68,22 @@ def decode(shards: List[Optional[bytes]], k: int, m: int, shard_size: int, origi
         for i in range(n):
             b = shards[i][j] if shards[i] is not None and j < len(shards[i]) else 0
             codeword[i] = b
-            if shards[i] is None:  # 简化擦除位置判断
+            if shards[i] is None:
                 erase_pos.append(i)
 
-        # 解码（带擦除位）
         try:
-            # [✅ 核心修正]
-            # reedsolo.decode 返回一个元组，我们只需要第一个元素（解码后的消息）。
-            # 之前的代码将整个元组赋给了 msg，导致了后续的 TypeError。
             decoded_result = rsc.decode(bytes(codeword), erase_pos=erase_pos)
 
-            # 为了代码健壮性，处理不同版本可能返回元组或直接返回 bytearray 的情况
+            # 有的 reedsolo 版本直接返回消息，有的把它放在元组首项。
             if isinstance(decoded_result, tuple):
-                msg = decoded_result[0]  # 标准情况：取元组的第一个元素
+                msg = decoded_result[0]
             else:
-                msg = decoded_result  # 兼容可能只返回消息本身的情况
+                msg = decoded_result
 
         except Exception as e:
-            # 提供更详细的错误日志以便调试
             print(f"[ERROR] Reedsolo decoding failed at column {j} with error: {e}")
             raise
 
-        # 现在 msg 是一个 bytearray, msg[di] 会正确地返回一个整数 (0-255)
         for di in range(k):
             out_data_cols[j][di] = msg[di]
 
@@ -100,7 +91,6 @@ def decode(shards: List[Optional[bytes]], k: int, m: int, shard_size: int, origi
     rebuilt = bytearray(k * shard_size)
     for i in range(k):
         for j in range(shard_size):
-            # 此处现在可以正确工作，因为 out_data_cols[j][i] 是一个整数
             rebuilt[i * shard_size + j] = out_data_cols[j][i]
 
     return bytes(rebuilt[:original_size])

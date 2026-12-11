@@ -41,14 +41,13 @@ def run_as_admin(script_path):
         return False
 
 
-# ========== 在导入任何其他模块之前，先检查管理员权限 ==========
+# 检查失败时先尝试以管理员身份重启，避免重复初始化应用。
 if __name__ == '__main__' and os.name == 'nt':
     if not is_admin():
         print('🔐  程序需要管理员权限，正在请求...')
         print('    请在 UAC 对话框中点击"是"')
         if run_as_admin(' '.join(sys.argv)):
             print('✅  程序即将以管理员权限重启...')
-            # 立即退出，不做任何其他初始化
             sys.exit(0)
         else:
             print('⚠️  未能获取管理员权限，部分功能可能受限')
@@ -75,7 +74,6 @@ from ec_engine.rs_systematic import encode as rs_encode
 import Storage_pool
 from encryption import EncryptionManager
 
-# ===== 新模块导入 =====
 from config import (
     BACKEND_DIR, EC_CFG_PATH, EC_IDX_PATH, ENCRYPTION_CFG_PATH,
     NODE_CONFIG_PATH, FLASK_PORT, OHM_PORT, FlaskConfig,
@@ -93,16 +91,13 @@ from tasks.node_reporter import load_node_config, save_node_config
 app = Flask(__name__, static_folder="../static", static_url_path="/static")
 app.config.from_object(FlaskConfig)
 
-# 初始化认证
 init_auth(app)
 
-# 初始化 SocketIO
 socketio = SocketIO(app, cors_allowed_origins="*", async_mode='eventlet')
 
 # 注册 WebSocket 事件
 init_collaboration_events(socketio)
 
-# 初始化加密管理器
 encryption_manager = EncryptionManager(config_path=ENCRYPTION_CFG_PATH)
 
 # 预览会话存储
@@ -174,7 +169,6 @@ def init_user_data_tables():
     db.commit()
 
 
-# 初始化数据库表
 with app.app_context():
     init_share_table()
     init_user_data_tables()
@@ -202,7 +196,7 @@ from filemanager import file_bp as filemanager_bp
 def init_all_routes():
     """
     初始化所有路由模块的依赖
-    ✅ 修复：此函数在配置加载后调用，确保 runtime_config 已正确设置
+    加载 runtime_config 后再初始化路由。
     """
     print(f"[DEBUG] 初始化路由，管理端地址: {runtime_config.nas_center_api_url}")
 
@@ -473,7 +467,6 @@ def start_librehardwaremonitor():
         return ohm_proc
 
     except Exception as e:
-        # 权限检查已在程序入口完成，这里只打印错误
         print(f'❌  LibreHardwareMonitor 启动失败: {e}')
         return None
 
@@ -538,15 +531,11 @@ def verify_master_connection(config):
 
 # ==================== 主程序入口 ====================
 if __name__ == '__main__':
-    # 注意：管理员权限检查已在文件顶部完成
-
     print("✅  数据库初始化完成")
     print("🚀  正在启动文件管理系统...")
 
-    # 启动会话清理线程
     start_cleanup_thread()
 
-    # 加载节点配置
     node_config = load_node_config()
     need_setup = False
 
@@ -561,12 +550,8 @@ if __name__ == '__main__':
             need_setup = True
 
     if need_setup:
-        # ========== 配置向导模式 ==========
         app.config['SETUP_MODE'] = True
-        # ✅ 新增这一行
         init_setup_routes(save_node_config, load_node_config, FLASK_PORT)
-
-        # ✅ 配置向导模式也需要注册蓝图
         register_blueprints()
 
         try:
@@ -581,31 +566,23 @@ if __name__ == '__main__':
             print(f"❌  启动失败: {e}")
 
     else:
-        # ========== 正常启动模式 ==========
-        # ✅ 修复：先加载配置，再初始化路由
+        # 路由初始化时会读取节点配置。
         runtime_config.load_from_node_config(node_config)
 
         print(f"📡  管理端地址: {runtime_config.nas_center_api_url}")
         print(f"🆔  节点ID: {runtime_config.this_node_id}")
 
-        # ✅ 修复：配置加载后再初始化路由
         init_all_routes()
         register_blueprints()
 
         ohm_proc = None
         lo_proc = None
 
-        # 注册到管理端
         register_to_master()
 
         try:
-            # 启动硬件监控
             ohm_proc = start_librehardwaremonitor()
-
-            # 启动 LibreOffice
             lo_proc = start_libreoffice_service()
-
-            # 获取公网配置
             fetch_nas_center_config()
 
             # 启动定期更新线程
@@ -613,7 +590,6 @@ if __name__ == '__main__':
             update_thread.start()
             print("✅  已启动公网地址定期更新任务")
 
-            # 打印启动信息
             print(f"🔧  Flask 服务器启动在端口: {FLASK_PORT}")
             print("=" * 50)
             print(f"🏠  本地访问: http://localhost:{FLASK_PORT}")
@@ -624,7 +600,6 @@ if __name__ == '__main__':
                 print(f"📄  文档预览: LibreOffice 已就绪")
             print("=" * 50)
 
-            # 启动服务器
             socketio.run(app, host='0.0.0.0', port=FLASK_PORT, debug=False)
 
         except KeyboardInterrupt:

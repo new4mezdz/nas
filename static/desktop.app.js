@@ -3,129 +3,133 @@ const { createApp } = Vue;
 
 createApp({
   data() {
-  return {
-    loggedIn: false, // 保留这个
-user: { username: '', is_admin: false, avatar: '' },
+    return {
+      loggedIn: false,
+      user: { username: '', is_admin: false, avatar: '' },
 
-    // ========== 桌面系统 ==========
-    windows: [],
-    nextWindowId: 1,
-    maxZIndex: 100,
-    dragging: null,
-    // ========== 搜索 ==========
-searchQuery: '',
-    searchBarOpen: false,
+      // 桌面系统
+      windows: [],
+      nextWindowId: 1,
+      maxZIndex: 100,
+      dragging: null,
 
-    // ========== 任务栏 ==========
-    showStartMenu: false,
-    currentTime: '',
-  canRead: true,   // 添加这个
-        canWrite: true,  // 添加这个
-        canDelete: true,
-    // ========== 右键菜单 ==========
-    contextMenu: {
-      show: false,
-      x: 0,
-      y: 0,
-      items: []
-    },
+      // 搜索
+      searchQuery: '',
+      searchBarOpen: false,
 
-    // ========== 系统数据 ==========
-    systemInfo: {},
-    disks: [],
-    availableDrives: [],
-    ecStatus: { is_configured: false },
-    encryptionStatus: [],
+      // 任务栏
+      showStartMenu: false,
+      currentTime: '',
+      canRead: true,
+      canWrite: true,
+      canDelete: true,
+
+      // 右键菜单
+      contextMenu: {
+        show: false,
+        x: 0,
+        y: 0,
+        items: []
+      },
+
+      // 系统数据
+      systemInfo: {},
+      disks: [],
+      availableDrives: [],
+      ecStatus: { is_configured: false },
+      encryptionStatus: [],
       showHelpDialog: false,
-currentHelpChapter: 'quickstart',
-helpContent: helpContent,
+      currentHelpChapter: 'quickstart',
+      helpContent: helpContent,
 
-    encryptionProgress: {
-      show: false,
-      percent: 0,
-      status: 'running',  // running | complete | error
-      title: ''
-    },
-    // ========== 文件上传 ==========
-    showUploadDialog: false,
-    uploadFiles: [],
-    dragOver: false,
-    uploadStatus: '',
-    currentUploadWindow: null,
+      encryptionProgress: {
+        show: false,
+        percent: 0,
+        status: 'running',  // running | complete | error
+        title: ''
+      },
 
-    // ===== [修正] EC配置对话框状态 (放到正确的位置) =====
-    showEcSetupDialog: false,
-    ecSetupForm: {
-      k: 4,
-      m: 2,
-      selectedDisks: [],
-      capacityEstimate: null,
-      error: ''
-    },
-    // 空间池状态
-    poolEncryptionStatus: {},  // 池加密状态
-poolStatus: { is_configured: false },
-    poolHealth: null,  // 新增
-poolAvailableDisks: [],  // 新增
-showAddDiskDialog: false,  // 新增
-showRebalanceDialog: false,  // 新增
-rebalancePreview: null,  // 新增
+      // 文件上传
+      showUploadDialog: false,
+      uploadFiles: [],
+      dragOver: false,
+      uploadStatus: '',
+      currentUploadWindow: null,
 
+      // 纠删码配置
+      showEcSetupDialog: false,
+      ecSetupForm: {
+        k: 4,
+        m: 2,
+        selectedDisks: [],
+        capacityEstimate: null,
+        error: ''
+      },
 
-// 空间池配置对话框
-showPoolSetupDialog: false,
-poolSetupForm: {
-  name: '主存储池',
-  selectedDisks: [],
-  availableDisks: [],
-  error: ''
-},
-     // ========== 桌面背景 ==========
-    desktopBg: localStorage.getItem('desktopBg') || 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-    showBgSettings: false,
-    bgPresets: [
-      { name: '默认紫色', value: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' },
-      { name: '深蓝', value: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)' },
-      { name: '日落', value: 'linear-gradient(135deg, #ff6b6b 0%, #feca57 100%)' },
-      { name: '森林', value: 'linear-gradient(135deg, #134e5e 0%, #71b280 100%)' },
-      { name: '星空', value: 'linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%)' },
-      { name: '海洋', value: 'linear-gradient(135deg, #2193b0 0%, #6dd5ed 100%)' },
-      { name: '玫瑰', value: 'linear-gradient(135deg, #ee9ca7 0%, #ffdde1 100%)' },
-      { name: '暗黑', value: 'linear-gradient(135deg, #232526 0%, #414345 100%)' }
-    ],
-    customBgUrl: '',
+      // 空间池状态
+      poolEncryptionStatus: {},
+      poolStatus: { is_configured: false },
+      poolHealth: null,
+      poolAvailableDisks: [],
+      showAddDiskDialog: false,
+      showRebalanceDialog: false,
+      rebalancePreview: null,
 
-// 逻辑卷配置对话框
-showVolumeDialog: false,
-volumeForm: {
-  name: '',
-  display_name: '',
-  icon: '📁',
-  strategy: 'largest_free',
-     quota: 0,        // 0 表示不限制
-  quotaUnit: 'GB', // 单位：GB 或 TB
-  error: ''
-},
+      // 空间池配置对话框
+      showPoolSetupDialog: false,
+      poolSetupForm: {
+        name: '主存储池',
+        selectedDisks: [],
+        availableDisks: [],
+        error: ''
+      },
 
-// 可选图标列表
-volumeIcons: ['📁', '🎬', '📄', '🎵', '🖼️', '🎮', '💼', '📦', '🔧', '📚'],
-// ========== 应用列表 ==========
-appList: [
-  { name: '文件管理', icon: '📁', keywords: ['文件', '文件管理', 'file', 'files'], action: 'openFilesWindow', adminOnly: false },
-  { name: '系统信息', icon: '📊', keywords: ['系统', '系统信息', 'system'], action: 'openSystemWindow', adminOnly: false },
-  { name: '磁盘管理', icon: '💿', keywords: ['磁盘', '硬盘', 'disk'], action: 'openDiskWindow', adminOnly: true },
-  { name: '空间池', icon: '📦', keywords: ['空间池', 'pool', '存储池'], action: 'openPoolWindow', adminOnly: true },
-  { name: '桌面背景', icon: '🖼️', keywords: ['背景', '壁纸', 'background'], action: 'openBgSettings', adminOnly: false },
-  { name: '个人设置', icon: '⚙️', keywords: ['设置', '个人', 'settings'], action: 'openPersonalSettings', adminOnly: false },
-],
+      // 桌面背景
+      desktopBg: localStorage.getItem('desktopBg') || 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+      showBgSettings: false,
+      bgPresets: [
+        { name: '默认紫色', value: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' },
+        { name: '深蓝', value: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)' },
+        { name: '日落', value: 'linear-gradient(135deg, #ff6b6b 0%, #feca57 100%)' },
+        { name: '森林', value: 'linear-gradient(135deg, #134e5e 0%, #71b280 100%)' },
+        { name: '星空', value: 'linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%)' },
+        { name: '海洋', value: 'linear-gradient(135deg, #2193b0 0%, #6dd5ed 100%)' },
+        { name: '玫瑰', value: 'linear-gradient(135deg, #ee9ca7 0%, #ffdde1 100%)' },
+        { name: '暗黑', value: 'linear-gradient(135deg, #232526 0%, #414345 100%)' }
+      ],
+      customBgUrl: '',
+
+      // 逻辑卷配置对话框
+      showVolumeDialog: false,
+      volumeForm: {
+        name: '',
+        display_name: '',
+        icon: '📁',
+        strategy: 'largest_free',
+        quota: 0,  // 0 表示不限制
+        quotaUnit: 'GB', // 单位：GB 或 TB
+        error: ''
+      },
+
+      volumeIcons: ['📁', '🎬', '📄', '🎵', '🖼️', '🎮', '💼', '📦', '🔧', '📚'],
+
+      // 应用列表
+      appList: [
+        { name: '文件管理', icon: '📁', keywords: ['文件', '文件管理', 'file', 'files'], action: 'openFilesWindow', adminOnly: false },
+        { name: '系统信息', icon: '📊', keywords: ['系统', '系统信息', 'system'], action: 'openSystemWindow', adminOnly: false },
+        { name: '磁盘管理', icon: '💿', keywords: ['磁盘', '硬盘', 'disk'], action: 'openDiskWindow', adminOnly: true },
+        { name: '空间池', icon: '📦', keywords: ['空间池', 'pool', '存储池'], action: 'openPoolWindow', adminOnly: true },
+        { name: '桌面背景', icon: '🖼️', keywords: ['背景', '壁纸', 'background'], action: 'openBgSettings', adminOnly: false },
+        { name: '个人设置', icon: '⚙️', keywords: ['设置', '个人', 'settings'], action: 'openPersonalSettings', adminOnly: false },
+      ],
       searchSelectedIndex: 0,
-  };
-},
+    };
+  },
 
   watch: {
-      searchQuery() {
-  this.searchSelectedIndex = 0;
-},
+    searchQuery() {
+      this.searchSelectedIndex = 0;
+    },
     'ecSetupForm.selectedDisks': {
       deep: true,
       handler() { this.getEcCapacityEstimate(); }
@@ -136,35 +140,27 @@ appList: [
   },
 
   methods: {
-    // ==========================================
-  // 在 methods 中添加
-async getEcCapacityEstimate() {
-    const { k, selectedDisks } = this.ecSetupForm;
-    if (k > 0 && selectedDisks.length > 0) {
+    async getEcCapacityEstimate() {
+      const { k, selectedDisks } = this.ecSetupForm;
+      if (k > 0 && selectedDisks.length > 0) {
         try {
-            // 调用我们即将创建的后端API
-            const res = await axios.post('/api/ec_estimate', { k, disks: selectedDisks });
-            this.ecSetupForm.capacityEstimate = res.data;
+          const res = await axios.post('/api/ec_estimate', { k, disks: selectedDisks });
+          this.ecSetupForm.capacityEstimate = res.data;
         } catch (error) {
-            console.error("容量预估失败:", error);
-            this.ecSetupForm.capacityEstimate = null;
+          console.error("容量预估失败:", error);
+          this.ecSetupForm.capacityEstimate = null;
         }
-    } else {
+      } else {
         this.ecSetupForm.capacityEstimate = null;
-    }
-},
+      }
+    },
 
-
-
-
-
-getHelpImageUrl(src) {
-    if (src && src.startsWith('/images/help/')) {
+    getHelpImageUrl(src) {
+      if (src && src.startsWith('/images/help/')) {
         return axios.defaults.baseURL + src;
-    }
-    return src;
-},
-
+      }
+      return src;
+    },
 
 async doSearch() {
   if (!this.searchQuery.trim()) return;
@@ -375,7 +371,6 @@ handleSearchKeydown(e) {
       }
     },
 
-    // ✅ 新增：刷新所有文件管理窗口的侧边栏
     refreshAllFileWindowsSidebar() {
       const newStorageList = this.buildStorageList();
       this.windows.forEach(win => {
@@ -405,7 +400,7 @@ handleSearchKeydown(e) {
         });
         if (response.data) {
             const oldStatus = JSON.stringify(this.ecStatus);
-            this.ecStatus = response.data;  // 这个保持对象
+            this.ecStatus = response.data;
             // ✅ 如果EC状态发生变化，刷新文件管理窗口侧边栏
             if (oldStatus !== JSON.stringify(this.ecStatus)) {
               this.refreshAllFileWindowsSidebar();
@@ -413,7 +408,7 @@ handleSearchKeydown(e) {
         }
     } catch (error) {
         console.error('获取纠删码状态失败:', error);
-        this.ecStatus = { is_configured: false };  // 改这里,设为对象
+        this.ecStatus = { is_configured: false };
     }
 },
 
@@ -589,7 +584,7 @@ this.availableDrives.forEach(drive => {
     return;
   }
 
-  // ✅ 【新增】跳过已加入空间池的磁盘
+  // 空间池成员只在池列表中展示。
 if (this.poolStatus.is_configured && this.poolStatus.disks) {
   const normalizedPoolDisks = this.poolStatus.disks.map(d =>
   (d.path || d.disk || d).toString().toUpperCase().replace(/\\/g, '/')
@@ -686,9 +681,6 @@ if (window.currentDrive === 'pool_empty' || window.currentDrive === 'none') {
   window.files = [];
   return;
 }
-  // ==============================
-  // 🟢 新增: 处理收藏夹视图
-  // ==============================
   if (window.currentDrive === 'favorites') {
     try {
       const res = await axios.get('/api/favorites');
@@ -703,9 +695,6 @@ if (window.currentDrive === 'pool_empty' || window.currentDrive === 'none') {
     }
   }
 
-  // ==============================
-  // 🟢 新增: 处理最近访问视图
-  // ==============================
   if (window.currentDrive === 'recent') {
     try {
       const res = await axios.get('/api/recent');
@@ -720,9 +709,6 @@ if (window.currentDrive === 'pool_empty' || window.currentDrive === 'none') {
     }
   }
 
-  // ==============================
-  // 🟡 原有逻辑: 处理普通文件路径
-  // ==============================
   let fullPath;
   if (window.currentDrive === 'ec_volume') {
     fullPath = window.currentPath.startsWith('ec_volume') ? window.currentPath : 'ec_volume';
@@ -792,8 +778,6 @@ if (window.currentDrive === 'pool_empty' || window.currentDrive === 'none') {
     // 2. 添加记录最近访问的方法
 async addToRecent(file, window) {
   try {
-    // 如果已经在“最近访问”列表中，就不需要构建路径了，直接用 file.path
-    // 但为了统一，我们重新构建完整路径
     let fullPath = file.path; // 收藏夹和最近访问接口返回的数据里有 path
 
     // 如果是在普通视图中，需要构建路径
@@ -991,15 +975,11 @@ async addToRecent(file, window) {
       } else {
           // 记录最近访问并预览
           this.addToRecent(file, window);
-          // 对于文件，我们也需要知道它的真实 window 上下文来构建 API 请求
-          // 这里我们做一个特殊的临时处理，或者修改 previewFile 支持绝对路径
-          // 简单的做法：修改 previewFile 让它支持直接传 path
           this.previewFile(window, file, file.path);
       }
       return;
   }
 
-  // 原有逻辑
   if (file.is_dir) {
     this.openFolder(window, file.name);
   } else {
@@ -1015,7 +995,7 @@ async addToRecent(file, window) {
 
     jumpToLocation(window, fullPath) {
     // 解析 fullPath，设置 window.currentDrive 和 window.currentPath
-    // 假设 fullPath 格式为 "D:/data/docs" 或 "ec_volume/photos"
+    // fullPath 可以是盘符路径，也可以是 ec_volume 下的逻辑路径。
 
     if (fullPath.startsWith('ec_volume')) {
         window.currentDrive = 'ec_volume';
@@ -1042,7 +1022,6 @@ async addToRecent(file, window) {
         : this.buildFullPath(window, file.name);
 
     try {
-        // 先检查是否已收藏 (这里简化逻辑，如果是在收藏夹视图，肯定是移除)
         if (window.currentDrive === 'favorites') {
              await axios.post('/api/favorites/remove', { path: fullPath });
              this.showToast('🗑️ 已取消收藏', 'success');
@@ -1050,8 +1029,6 @@ async addToRecent(file, window) {
              return;
         }
 
-        // 检查状态 (为了交互更好，可以先 check 接口，或者直接用 add/remove)
-        // 这里为了简单，我们做成“添加到收藏”
         await axios.post('/api/favorites/add', {
             path: fullPath,
             name: file.name,
@@ -1208,13 +1185,13 @@ renameSelected(window) {
       alert(`已复制 ${window.selectedFiles.length} 项`);
     },
 
-    openUploadDialog(window) { // 假设这是您的方法
+    openUploadDialog(window) {
         if (!this.canWrite) {
             this.showToast('权限不足，无法上传文件', 'error');
             return;
         }
-        this.currentUploadWindow = window; //
-        this.showUploadDialog = true; //
+        this.currentUploadWindow = window;
+        this.showUploadDialog = true;
     },
 // 重命名文件/文件夹
 async renameFile(window, file, newName) {
@@ -1282,27 +1259,23 @@ async renameFile(window, file, newName) {
   this.closeContextMenu();
 },
     // 新建文件夹
-async createNewFolder(window) { // 假设这是您的方法
+async createNewFolder(window) {
         if (!this.canWrite) {
             this.showToast('权限不足，无法创建文件夹', 'error');
             return;
         }
-        const folderName = prompt('请输入新文件夹名称:', '新文件夹'); //
-        if (!folderName) return; //
+        const folderName = prompt('请输入新文件夹名称:', '新文件夹');
+        if (!folderName) return;
 
         try {
-            const path = this.buildFullPath(window, folderName); //
-            // 注意: 后端 NAS 节点的 mkdir API 可能需要 parent 和 name 参数
-            // 请确保后端 /api/mkdir 接口与此处的调用匹配
-            // const parentPath = window.path; // 获取当前窗口路径
-            // await axios.post('/api/mkdir', { parent: parentPath, name: folderName });
-             await axios.post('/api/mkdir', { path: path }); // 假设您的 API 接受 path
+            const path = this.buildFullPath(window, folderName);
+             await axios.post('/api/mkdir', { path: path });
 
             this.showToast('✅ 文件夹创建成功', 'success');
-            this.loadFiles(window); //
+            this.loadFiles(window);
         } catch (error) {
             console.error("创建文件夹失败:", error);
-            this.showToast('❌ 创建失败: ' + (error.response?.data?.error || error.message), 'error'); //
+            this.showToast('❌ 创建失败: ' + (error.response?.data?.error || error.message), 'error');
         }
     },
 
@@ -1552,7 +1525,6 @@ showFileContextMenu(event, file, win) {
             },
             disabled: !this.canRead || file.is_dir || isEncrypted
         },
-        // ✅ [新增] 收藏夹功能
         {
             icon: '⭐',
             // 如果当前是在收藏夹视图，显示"取消收藏"，否则显示"收藏"
@@ -1873,45 +1845,37 @@ if (['xlsx', 'docx'].includes(ext)) {
 
 
 
-    async deleteFile(window, file) { // 这是您提供的函数签名
-      // 1. [新增] 前端权限检查 (使用计算属性)
+    async deleteFile(window, file) {
       if (!this.canDelete) {
-          this.showToast('权限不足，无法删除文件', 'error'); // 使用 showToast 显示错误
-          this.closeContextMenu(); // 关闭右键菜单
+          this.showToast('权限不足，无法删除文件', 'error');
+          this.closeContextMenu();
           return;
       }
 
-      // 保留确认对话框
-      if (!confirm(`确认删除 ${file.name}?`)) { //
-        this.closeContextMenu(); //
+      if (!confirm(`确认删除 ${file.name}?`)) {
+        this.closeContextMenu();
         return;
       }
 
       try {
-        // 假设 this.buildFullPath 是您用于构建完整路径的辅助函数
-        const fullPath = this.buildFullPath(window, file.name); //
+        const fullPath = this.buildFullPath(window, file.name);
 
-        // 2. [修改] 使用 axios 并移除 Authorization header
-        //    确保 /api/delete 是您后端 NAS 节点上正确的删除 API 路由
-        const response = await axios.post('/api/delete', { // 改为 axios
-             path: fullPath //
+        const response = await axios.post('/api/delete', {
+             path: fullPath
         });
-        // axios 对于非 2xx 响应会自动抛出错误, 所以直接检查 data
 
-        if (response.data.success) { //
-          this.showToast('✅ 删除成功', 'success'); // 使用 showToast
-          this.loadFiles(window); // 重新加载文件列表
+        if (response.data.success) {
+          this.showToast('✅ 删除成功', 'success');
+          this.loadFiles(window);
         } else {
-          // 如果后端返回 success: false 但状态码是 2xx (理论上不应该)
-          this.showToast('❌ 删除失败: ' + (response.data.error || '未知错误'), 'error'); //
+          this.showToast('❌ 删除失败: ' + (response.data.error || '未知错误'), 'error');
         }
       } catch (error) {
-        // 处理 axios 抛出的错误 (网络问题, 或后端返回 4xx/5xx 状态码)
         console.error("删除文件时出错:", error);
-        this.showToast('❌ 删除失败: ' + (error.response?.data?.error || error.message), 'error'); //
+        this.showToast('❌ 删除失败: ' + (error.response?.data?.error || error.message), 'error');
       }
 
-      this.closeContextMenu(); //
+      this.closeContextMenu();
     },
 
     // 文件类型检查辅助方法
@@ -1975,7 +1939,6 @@ async previewFile(window, file, overridePath = null) {
     previewError: ''
   });
 
-  // [核心改动] 如果是PDF，调用 createPdfPreviewSession 方法
   if (this.isPdf(file)) {
     try {
       const sessionUrl = await this.createPdfPreviewSession(fullPath, token);
@@ -2074,7 +2037,6 @@ const fullPath = (window.currentDrive === 'favorites' || window.currentDrive ===
     const data = await response.json();
 
     if (data.success) {
-      // 显示分享链接 - ✅ 修改这里
       let shareUrl = data.full_url;
 if (!shareUrl) {
   const proxyPrefix = axios.defaults.baseURL || '';
@@ -2191,7 +2153,7 @@ async batchRecover(window) {
         if (errData?.need_disk_recovery) {
             const offlineDisks = errData.unavailable_disks || [];
             const replacedDisks = errData.replaced_disks || [];
-            const emptyDisks = errData.empty_disks || [];  // 新增
+            const emptyDisks = errData.empty_disks || [];
 
             // 情况1：磁盘存在但没有数据（新硬盘占用了原盘符）
             if (emptyDisks.length > 0) {
@@ -2381,7 +2343,6 @@ async rebuildOnReplacedDisk(disk) {
 
 
 
-// [新增] 永久解密磁盘的方法
 async decryptDiskPermanently(drive) {
     if (!confirm(`⚠️ 警告：永久解密磁盘\n\n您确定要永久解密磁盘 [${drive}] 吗？\n此操作会将所有文件还原为明文，且不可逆。`)) {
         return;
@@ -3133,9 +3094,7 @@ openPoolDetailWindow() {
         const fullPath = this.buildFullPath(win, file.name);
         const token = localStorage.getItem('token');
 
-        // ✅ 修复开始：获取动态的 BaseURL
-        // 如果是通过管理端访问，这里会是 '/proxy/node/node-1'
-        // 如果是直接访问，这里是 '' (空字符串)
+        // 通过管理端打开编辑器时，资源路径需要带上节点的代理前缀。
         let baseUrl = axios.defaults.baseURL || '';
 
         // 防止出现双斜杠 (比如 /proxy/node/node-1//static)
@@ -3144,7 +3103,7 @@ openPoolDetailWindow() {
         }
 
       const editorUrl = `${baseUrl}/static/univer.html?path=${encodeURIComponent(fullPath)}&name=${encodeURIComponent(file.name)}&token=${encodeURIComponent(token)}&baseUrl=${encodeURIComponent(baseUrl)}&username=${encodeURIComponent(this.user.username)}&avatar=${encodeURIComponent(this.user.avatar || '')}`;
-        console.log('[DEBUG] 打开 Univer URL:', editorUrl); // 方便你排查
+        console.log('[DEBUG] 打开 Univer URL:', editorUrl);
 
         // 创建一个新窗口来承载 iframe
         const editorWindow = this.createWindow('univer-editor', `编辑: ${file.name}`, '📊', {
@@ -3174,12 +3133,9 @@ async rebuildPoolIndex() {
 
 
 openECConfig() {
-  // 不再重新打开窗口，而是调用新的方法打开配置对话框
   this.openEcSetupDialog();
 },
-    // 建议将这些新方法放在 openECConfig() 方法的后面
 
-// [新增] 打开EC配置对话框
 openEcSetupDialog() {
   // 重置表单为默认值
   this.ecSetupForm = {
@@ -3197,12 +3153,10 @@ openEcSetupDialog() {
   this.showEcSetupDialog = true;
 },
 
-// [新增] 关闭EC配置对话框
 closeEcSetupDialog() {
   this.showEcSetupDialog = false;
 },
 
-// [新增] 提交EC配置
 async submitEcConfig() {
   const { k, m, selectedDisks } = this.ecSetupForm;
   this.ecSetupForm.error = '';
@@ -3312,7 +3266,6 @@ async recoverLostDisk() {
 },
 
 openECDetailConfig() {
-  // 不再是 alert，而是创建一个新类型的窗口
   const window = this.createWindow('ec-detail', '纠删码详细配置', '🛡️', {
     width: 700,
     height: 550,
@@ -3556,14 +3509,12 @@ async checkCurrentUser() {
     getFileIcon(filename) {
       if (!filename) return '📄';
 
-      // ✅ 1. 加密文件显示锁图标 (保持原逻辑)
       if (filename.endsWith('.encrypted')) {
         return '🔒';
       }
 
       const ext = filename.split('.').pop().toLowerCase();
 
-      // ✅ 2. 扩展图标库映射
       const icons = {
         // Office - Word (蓝色)
         docx: '📘', doc: '📘', odt: '📘',
@@ -3618,7 +3569,7 @@ async checkCurrentUser() {
       } else {
         this.fallbackCopyToClipboard(text);
       }
-    },  // ⚠️ 注意这里有逗号!
+    },
 
     // 备用复制方法(兼容旧浏览器)
     fallbackCopyToClipboard(text) {
@@ -3638,11 +3589,10 @@ async checkCurrentUser() {
       }
 
       document.body.removeChild(textArea);
-    },  // ⚠️ 注意这里有逗号!
+    },
 
     // 显示Toast提示消息
-    showToast(message, type = 'info') { //
-      // ... (您的 showToast 代码) ...
+    showToast(message, type = 'info') {
         const toast = document.createElement('div');
         toast.textContent = message;
         toast.className = `fixed top-5 left-1/2 transform -translate-x-1/2 text-white px-6 py-3 rounded-lg shadow-lg z-[2000] opacity-0 transition-all duration-300`;
@@ -3764,7 +3714,6 @@ setInterval(() => {
       console.log('[DEBUG] 设置axios baseURL:', match[1]);
     }
   }
-  // ✅ 改为调用新的检查用户方法
   this.checkCurrentUser();
 
 

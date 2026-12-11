@@ -9,9 +9,7 @@ import time
 import threading
 from datetime import datetime
 
-# 预览会话存储
-# 注意：这个字典需要在 app.py 中也能访问到
-# 可以通过依赖注入或全局变量的方式共享
+# 清理线程和预览路由共享同一个会话字典。
 preview_sessions = {}
 
 

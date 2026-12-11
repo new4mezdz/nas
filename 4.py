@@ -184,16 +184,11 @@ class DocumentPlayer(QMainWindow):
         if self.current_page < self.total_pages - 1:
             self.current_page += 1
             self.display_current_page()
-        else:
-            # 到达最后一页
-            if self.loop_enabled:
-                # 循环播放，回到第一页
-                self.current_page = 0
-                self.display_current_page()
-            else:
-                # 停止播放
-                if self.is_playing:
-                    self.toggle_play()
+        elif self.loop_enabled:
+            self.current_page = 0
+            self.display_current_page()
+        elif self.is_playing:
+            self.toggle_play()
 
     def prev_page(self):
         if self.current_page > 0:

@@ -70,7 +70,6 @@
             border-radius: 3px; font-size: 11px; white-space: nowrap;
         }
 
-        /* PPT 样式保持不变 */
         .ppt-slide { background: white; margin: 20px auto; box-shadow: 0 4px 20px rgba(0,0,0,0.3); max-width: 960px; }
         .ppt-nav { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.7); padding: 10px 20px; border-radius: 30px; display: flex; align-items: center; gap: 15px; z-index: 100; }
         .ppt-nav button { background: transparent; border: none; color: white; font-size: 20px; cursor: pointer; padding: 5px 15px; }
@@ -416,32 +415,25 @@
             setStatus(`${username} 正在编辑...`, 'blue');
         }
 
-        // 显示远程用户光标
         function showRemoteCursor(username, position, color) {
-            // 简化实现：仅显示提示
-            // 完整实现需要在编辑器中渲染光标位置
+            // 为远程光标事件预留的回调。
         }
-
-        // ==================== Excel 协作钩子 ====================
-
 
         // ==================== 文件加载/保存 ====================
         async function loadFile() {
-    setStatus("正在下载...", "blue");
-    try {
-        const apiUrl = isGuest ? '/api/collab_download' : '/api/download';
-        const headers = isGuest ? {} : { 'Authorization': `Bearer ${authToken}` };
-        const tokenParam = isGuest ? `&token=${encodeURIComponent(authToken)}` : '';
+            setStatus("正在下载...", "blue");
+            try {
+                const apiUrl = isGuest ? '/api/collab_download' : '/api/download';
+                const headers = isGuest ? {} : { 'Authorization': `Bearer ${authToken}` };
+                const tokenParam = isGuest ? `&token=${encodeURIComponent(authToken)}` : '';
 
-        const response = await fetch(`${baseUrl}${apiUrl}?path=${encodeURIComponent(currentFilePath)}${tokenParam}`, {
-            headers: headers
-        });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
+                const response = await fetch(`${baseUrl}${apiUrl}?path=${encodeURIComponent(currentFilePath)}${tokenParam}`, {
+                    headers: headers
+                });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
                 if (fileType === 'excel') {
                     await loadExcel(response);
-
                 } else if (fileType === 'word') {
                     await loadWord(response);
                 } else if (fileType === 'ppt') {
@@ -454,44 +446,44 @@
             }
         }
 
-       async function loadExcel(response) {
-    const arrayBuffer = await response.arrayBuffer();
-    setStatus("正在解析...", "blue");
+        async function loadExcel(response) {
+            const arrayBuffer = await response.arrayBuffer();
+            setStatus("正在解析...", "blue");
 
-    LuckyExcel.transformExcelToLucky(new Blob([arrayBuffer]), function(exportJson) {
-        if (!exportJson.sheets || exportJson.sheets.length === 0) {
-            throw new Error("无法解析Excel");
-        }
-        luckysheet.create({
-            container: 'sheet-container',
-            data: exportJson.sheets,
-            showtoolbar: true,
-            showinfobar: false,
-            showsheetbar: true,
-            showstatisticBar: true,
-            enableAddRow: true,
-            enableAddBackTop: false,
-            lang: 'zh',
-            // ✅ hook 配置放在这里
-            hook: {
-                cellUpdated: function(r, c, oldVal, newVal, isRefresh) {
-                    if (!isRemoteChange && !isRefresh && socket && socket.connected) {
-                        socket.emit('doc_change', {
-                            doc_id: docId,
-                            username: currentUser,
-                            change: {
-                                type: 'luckysheet',
-                                sheetIndex: luckysheet.getActiveSheetIndex(),
-                                cellData: { r, c, v: newVal }
-                            }
-                        });
-                    }
+            LuckyExcel.transformExcelToLucky(new Blob([arrayBuffer]), function(exportJson) {
+                if (!exportJson.sheets || exportJson.sheets.length === 0) {
+                    throw new Error("无法解析Excel");
                 }
-            }
-        });
-        setStatus("✅ 已加载", "green");
-    });
-}
+                luckysheet.create({
+                    container: 'sheet-container',
+                    data: exportJson.sheets,
+                    showtoolbar: true,
+                    showinfobar: false,
+                    showsheetbar: true,
+                    showstatisticBar: true,
+                    enableAddRow: true,
+                    enableAddBackTop: false,
+                    lang: 'zh',
+                    hook: {
+                        cellUpdated: function(r, c, oldVal, newVal, isRefresh) {
+                            if (!isRemoteChange && !isRefresh && socket && socket.connected) {
+                                socket.emit('doc_change', {
+                                    doc_id: docId,
+                                    username: currentUser,
+                                    change: {
+                                        type: 'luckysheet',
+                                        sheetIndex: luckysheet.getActiveSheetIndex(),
+                                        cellData: { r, c, v: newVal }
+                                    }
+                                });
+                            }
+                        }
+                    }
+                });
+                setStatus("✅ 已加载", "green");
+            });
+        }
+
         async function loadWord(response) {
             const arrayBuffer = await response.arrayBuffer();
             setStatus("正在解析...", "blue");
@@ -502,7 +494,6 @@
         }
 
         async function loadPPT(response) {
-            // PPT 加载逻辑保持不变...
             const arrayBuffer = await response.arrayBuffer();
             setStatus("正在解析 PPT...", "blue");
 

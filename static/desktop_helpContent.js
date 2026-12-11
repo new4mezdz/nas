@@ -18,7 +18,6 @@ const helpContent = {
             title: '快速入门',
             blocks: [
                 { type: 'text', content: '欢迎使用 NAS Web Desktop！这是您的个人网络存储空间，可以像操作本地电脑一样管理您的文件。' },
-                // 修改：desktop-main.png -> desktop-overview.png
                 { type: 'image', src: '/images/help/desktop-overview.png', caption: '桌面主界面' },
 
                 { type: 'heading', content: '桌面布局' },
@@ -35,7 +34,6 @@ const helpContent = {
                 { type: 'list', items: [
                     { label: '搜索应用', desc: '输入应用名称如"文件"、"磁盘"快速打开' },
                     { label: '搜索文件', desc: '输入文件名关键词，全盘搜索文件' },
-                    // 修改：2.png -> desktop-search-bar.png
                     { type: 'image', src: '/images/help/desktop-search-bar.png', caption: '顶部抽屉搜索栏' },
                 ]},
                 { type: 'tip', content: '使用上下箭头键选择搜索结果，回车键确认。' }
@@ -47,7 +45,6 @@ const helpContent = {
             title: '文件管理',
             blocks: [
                 { type: 'text', content: '文件管理器是您管理存储文件的主要工具，支持上传、下载、复制、移动、删除、分享以及在线协作等高级功能。' },
-                // 修改：3.png -> files-manager-main.png
                 { type: 'image', src: '/images/help/files-manager-main.png', caption: '文件管理器界面' },
 
                 { type: 'heading', content: '界面布局' },
@@ -77,7 +74,6 @@ const helpContent = {
                 { type: 'heading', content: '在线文档协作' },
                 { type: 'text', content: '系统集成了 Univer 在线编辑器，支持无需下载即可直接编辑文档。' },
                 { type: 'tip', content: '双击支持的表格或文档文件，系统将自动打开在线编辑窗口，支持实时保存。' },
-                // 修改：4.png -> files-editor-univer.png
                 { type: 'image', src: '/images/help/files-editor-univer.png', caption: 'Univer 在线文档编辑界面' },
 
                 { type: 'heading', content: '文件分享链接' },
@@ -86,7 +82,6 @@ const helpContent = {
                     { label: '分享有效期', desc: '默认分享链接有效期通常为 24 小时。' },
                     { label: '密码保护', desc: '系统会随机生成访问密码，确保只有获得授权的用户才能访问。' },
                     { label: '一键复制', desc: '分享成功后，可一键复制链接和密码发送给对方。' },
-                    // 修改：5.png -> files-share-link.png
                     { type: 'image', src: '/images/help/files-share-link.png', caption: '生成的分享链接及提取码界面' },
                 ]},
 
@@ -112,7 +107,6 @@ const helpContent = {
             title: '空间池',
             blocks: [
                 { type: 'text', content: '空间池可以将多个物理磁盘合并为一个统一的存储空间，并通过"逻辑卷"进行分类管理。' },
-                // 修改：6.png -> pool-management.png (且统一放入 /images/help/ 目录)
                 { type: 'image', src: '/images/help/pool-management.png', caption: '空间池管理界面' },
 
                 { type: 'heading', content: '基本概念' },
@@ -161,7 +155,6 @@ const helpContent = {
 
                 { type: 'heading', content: '🔐 加密管理 (Encryption)' },
                 { type: 'text', content: '系统提供工业级的磁盘加密功能，支持物理硬盘和容量池的独立加密。' },
-                // 修改：7.png -> disk-encryption-console.png
                 { type: 'image', src: '/images/help/disk-encryption-console.png', caption: '磁盘与容量池加密控制台' },
                 { type: 'list', items: [
                     { label: '磁盘加密', desc: '为独立物理硬盘设置密码，保护底层数据安全。' },
@@ -173,7 +166,6 @@ const helpContent = {
 
                 { type: 'heading', content: '🛡️ 容错管理 (纠删码/RAID)' },
                 { type: 'text', content: '通过纠删码（Erasure Coding）技术，将数据分散存储在多块硬盘上，即使部分硬盘损坏，数据依然完整。' },
-                // 修改：8.png -> disk-ec-raid-config.png
                 { type: 'image', src: '/images/help/disk-ec-raid-config.png', caption: '容错保护配置与监控' },
                 { type: 'list', items: [
                     { label: '配置方案', desc: '支持自定义 K（数据份数）+ M（容错份数）模式。' },
@@ -197,7 +189,6 @@ const helpContent = {
             title: '系统信息',
             blocks: [
                 { type: 'text', content: '系统信息显示当前NAS节点的运行状态和资源使用情况。' },
-                // 修改：9.png -> system-info-dashboard.png
                 { type: 'image', src: '/images/help/system-info-dashboard.png', caption: '系统信息界面' },
 
                 { type: 'heading', content: '监控指标' },
@@ -231,7 +222,6 @@ const helpContent = {
                     { label: '自定义图片', desc: '上传自己的图片作为背景' },
                     { label: '网络图片', desc: '输入图片URL使用网络图片' }
                 ]},
-                // 修改：bg-settings.png -> settings-background.png
                 { type: 'image', src: '/images/help/settings-background.png', caption: '背景设置' },
 
                 { type: 'heading', content: '个人设置' },

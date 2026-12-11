@@ -54,14 +54,12 @@ from encryption import EncryptionManager, NotUnlockedError
 encryption_tasks_status = {}
 app = Flask(__name__, static_folder="../static", static_url_path="/static")
 app.config['SECRET_KEY'] = 'super-secret-key'  # 建议换成更随机的密钥
-# ✅✅✅ 添加这些 Session 配置 ✅✅✅
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
 app.config['SESSION_COOKIE_SECURE'] = False  # 开发环境用 False
 app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=7)  # 7天有效期
 app.config['SESSION_COOKIE_PATH'] = '/'
 app.config['SESSION_COOKIE_NAME'] = 'client_session'  # 客户端使用不同的 session 名
-# ✅✅✅ 添加结束 ✅✅✅
 init_auth(app)
 
 # 初始化SocketIO
@@ -168,7 +166,7 @@ def handle_cursor_move(data):
 
 preview_sessions = {}
 # 放在 import 之后、全局区域
-# [修改] 将配置文件路径改为 app.py 所在的目录 (backend 目录)
+# 配置文件位于后端目录，与启动进程的工作目录无关。
 BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
 EC_CFG_PATH = os.path.join(BACKEND_DIR, "ec_config.json")
 EC_IDX_PATH = os.path.join(BACKEND_DIR, "ec_index.json")
@@ -179,15 +177,14 @@ encryption_manager = EncryptionManager(config_path=ENCRYPTION_CFG_PATH)
 NAS_CENTER_API_URL = "http://127.0.0.1:8080"  # 管理端地址
 NAS_SHARED_SECRET = "your-shared-secret-key"   # 共享密钥(需与管理端一致)
 
-# [✅ 新增] 管理端公网URL和本节点ID (请根据您的实际情况修改)
-NAS_CENTER_PUBLIC_URL = None # ‼️ 将在启动时从管理端动态获取
-THIS_NODE_ID = None                 # ‼️ 替换为本节点的唯一ID
+NAS_CENTER_PUBLIC_URL = None  # 启动后从管理端获取
+THIS_NODE_ID = None
 
 
 CONFIG_PATH = os.path.join(BACKEND_DIR, "node_config.json")
 import jwt
 
-# 在文件开头添加 (与管理端保持一致)
+# 访问令牌使用与管理端相同的签名密钥。
 ACCESS_TOKEN_SECRET = 'your-access-token-secret-key'
 
 
@@ -408,7 +405,7 @@ def save_setup():
         node_id = data.get('node_id')
         shared_secret = data.get('shared_secret')
         local_ip = data.get('ip')  # 前端可以传入
-        local_port = data.get('port', FLASK_PORT)  # ← 添加端口，默认用FLASK_PORT
+        local_port = data.get('port', FLASK_PORT)
 
         # 如果前端没传IP，尝试自动获取
         if not local_ip:
@@ -430,7 +427,7 @@ def save_setup():
             'node_id': node_id,
             'shared_secret': shared_secret,
             'ip': local_ip,
-            'port': local_port  # ← 添加端口
+            'port': local_port
         }
         save_node_config(config)
 
@@ -477,13 +474,8 @@ def verify_master_connection(config):
         return False
 
     try:
-        # 尝试请求管理端的一个轻量级接口进行验证
-        # 这里使用 /api/internal/test-connection 或者简单的 ping
-        # 注意：这里假设管理端有这样一个不需要复杂参数的验证接口
-        # 如果没有，我们可以尝试请求注册接口，或者专门加一个测试接口
         test_url = f"{master_url}/api/internal/test-connection"
 
-        # 构造一个简单的请求体
         payload = {"shared_secret": shared_secret}
 
         response = requests.post(
@@ -819,7 +811,6 @@ def get_disks_info():
 
 
 
-# [新增] EC容量预估接口
 @app.route("/api/ec_estimate", methods=["POST"])
 @permission_required('fullcontrol')
 def api_ec_estimate():
@@ -850,12 +841,8 @@ def api_ec_estimate():
 from utils import get_sys_info, get_disk_info
 import shutil
 
-# 在文件顶部添加导入
 from hardware_monitor import hardware_monitor
 
-
-# 修改 /api/system 路由
-# 文件: 客户端 app.py
 
 @app.route('/api/system', methods=['GET'])
 @permission_required('readonly')
@@ -917,7 +904,6 @@ def api_disk():
     # 1. 获取基础磁盘信息
     disk_info = get_disk_info()
 
-    # [✅ 新增/修改] 排除系统盘的逻辑
     filtered_disk_info = []
 
     for disk in disk_info:
@@ -982,16 +968,6 @@ def get_drives():
 
     return jsonify(drives_info)
 
-
-
-
-
-
-
-
-
-
-# app.py - 添加以下路由（和之前一样，不需要修改）
 
 @app.route('/api/file/encrypt', methods=['POST'])
 @permission_required('fullcontrol')
@@ -1085,7 +1061,8 @@ def decrypt_file_api():
         return jsonify({'error': str(e)}), 400
     except Exception as e:
         return jsonify({'error': f'解密失败: {str(e)}'}), 500
-# 文件: app.py (添加一个新的删除路由，用于单文件删除)
+
+
 @app.route('/api/ec_health_check', methods=['GET'])
 @permission_required('fullcontrol')
 def ec_health_check():
@@ -1144,7 +1121,6 @@ def ec_health_check():
         })
 
     return jsonify(health_report)
-# 文件: app.py (新增 /api/rename 路由)
 
 @app.route('/api/ec_batch_recover', methods=['POST'])
 @permission_required('fullcontrol')
@@ -1567,7 +1543,7 @@ def preview_file():
         mime = mimetypes.guess_type(index_key)[0] or 'application/octet-stream'
         return send_file(io.BytesIO(data), mimetype=mime)
 
-    # --- 分支 2: 處理物理磁碟 (✅ 整合加密邏輯) ---
+    # 物理磁盤
     else:
         try:
             from common import get_actual_file_path, is_path_allowed
@@ -1578,7 +1554,6 @@ def preview_file():
             if not is_path_allowed(actual_path):
                 return jsonify({'error': '路徑不在允許的目錄中'}), 403
 
-            # [✅ 加密邏輯整合]
             decrypted_data = None
             if encryption_manager.is_path_encrypted(actual_path):
                 try:
@@ -1620,7 +1595,6 @@ def preview_file():
             traceback.print_exc()
             return jsonify({'error': f'預覽處理失敗: {str(e)}'}), 500
 
-# ===== [最终修复 2/3] 重写 mkdir 函数 =====
 @app.route('/api/mkdir', methods=['POST'])
 @permission_required('readwrite')
 def mkdir():
@@ -1711,7 +1685,7 @@ def get_ec_status():
     is_healthy = not bool(lost_disks)
     can_rebuild = 0 < len(lost_disks) <= m
 
-    # ✅ 计算可用容量（基于最小磁盘的可用空间）
+    # 可用容量取决于剩余空间最少的磁盘。
     usable_bytes = 0
     if config_disks:
         min_free = float('inf')
@@ -1734,7 +1708,7 @@ def get_ec_status():
         "config_disks": list(config_disks),
         "lost_disks": lost_disks,
         "can_rebuild": can_rebuild,
-        "usable_bytes": usable_bytes,  # ✅ 新增可用容量字段
+        "usable_bytes": usable_bytes,
         # "available_new_disks" 列出可用于替换的、未被EC卷占用的新硬盘
         "available_new_disks": [d for d in available_disks if d not in config_disks]
     })
@@ -1744,7 +1718,7 @@ def get_current_user():
     """获取当前登录用户信息"""
     try:
         # 从 session 或 JWT 中获取用户信息
-        user_id = g.get('user')  # 假设你的 auth.py 已经设置了 g.user
+        user_id = g.get('user')
 
         if not user_id:
             return jsonify({'user': None}), 401
@@ -1780,7 +1754,7 @@ pending_requests = {}
 @app.route('/api/internal/access-request', methods=['POST'])
 def receive_access_request():
     """
-    [新增] 接收来自管理端的访问申请
+    接收来自管理端的访问申请
     管理端会调用这个 API 来通知客户端有新的访问请求
     """
     data = request.json
@@ -1820,7 +1794,7 @@ def receive_access_request():
 @permission_required('fullcontrol')
 def get_pending_requests():
     """
-    [新增] 管理员查看待处理的访问申请
+    管理员查看待处理的访问申请
     """
     return jsonify({
         "success": True,
@@ -1839,7 +1813,7 @@ def get_pending_requests():
 @permission_required('fullcontrol')
 def approve_access_request(request_id):
     """
-    [新增] 管理员批准访问申请
+    管理员批准访问申请
     """
     if request_id not in pending_requests:
         return jsonify({"success": False, "message": "申请不存在"}), 404
@@ -1878,7 +1852,7 @@ def approve_access_request(request_id):
 @permission_required('fullcontrol')
 def reject_access_request(request_id):
     """
-    [新增] 管理员拒绝访问申请
+    管理员拒绝访问申请
     """
     if request_id not in pending_requests:
         return jsonify({"success": False, "message": "申请不存在"}), 404
@@ -2279,7 +2253,6 @@ def access_share(token):
                 </form>
             '''
 
-    # [✅ 核心修正区域]
     # 密码通过后，根据文件路径类型（EC卷或物理盘）返回文件
     file_path = row['file_path']
 
@@ -2327,7 +2300,6 @@ def access_share(token):
         # 将解码后的文件内容作为内存中的字节流发送出去
         return send_file(io.BytesIO(data), as_attachment=True, download_name=os.path.basename(name))
 
-        # --- 分支 2: 處理物理硬碟文件 (✅ 整合加密邏輯) ---
     else:
         from common import get_actual_file_path, is_path_allowed
         actual_path = get_actual_file_path(file_path)
@@ -2335,7 +2307,6 @@ def access_share(token):
         if not actual_path or not is_path_allowed(actual_path) or not os.path.exists(actual_path):
             return "分享的文件不存在或已被移動", 404
 
-        # [✅ 加密邏輯整合]
         if encryption_manager.is_path_encrypted(actual_path):
             try:
                 decrypted_data = encryption_manager.read_encrypted_file(actual_path)
@@ -2391,8 +2362,8 @@ def remove_ec_config():
 
         # 3. 备份配置文件（以防万一）
         backup_time = datetime.now().strftime("%Y%m%d_%H%M%S")
-        backup_cfg_path = None  # ← 添加这行
-        backup_idx_path = None  # ← 添加这行
+        backup_cfg_path = None
+        backup_idx_path = None
         if os.path.exists(EC_CFG_PATH):
             backup_cfg_path = EC_CFG_PATH.replace(".json", f"_backup_{backup_time}.json")
             shutil.copy2(EC_CFG_PATH, backup_cfg_path)
@@ -2504,8 +2475,7 @@ def export_all_ec_files():
                 # 解码文件
                 decoded_data = _decode_from_dict(shard_dict, meta)
 
-                # ✅ 修改：移除加密检查，因为纠删码文件不使用文件级加密
-                # 磁盘级加密已经在读取分片时自动处理了
+                # 纠删码卷在读取分片时处理磁盘级加密。
 
                 # 构建目标路径，保持原有目录结构
                 target_file_path = os.path.join(export_root, file_name)
@@ -2589,14 +2559,11 @@ def api_ec_config():
     POST   保存纠删码配置（scheme=rs, k, m, disks），归一化 disks，创建各盘 encoded/ 目录，并返回容量评估
     DELETE 删除纠删码配置，清空设置
     """
-    # 新增：处理DELETE请求
     if request.method == "DELETE":
         try:
-            # ✅ 1. 读取配置以获取磁盘列表
             cfg = _load_json(EC_CFG_PATH, {})
             disks = cfg.get("disks", [])
 
-            # ✅ 2. 清理各磁盘上的 encoded 目录
             cleaned_disks = []
             failed_disks = []
             for disk in disks:
@@ -2611,15 +2578,12 @@ def api_ec_config():
                     failed_disks.append({"disk": disk, "error": str(e)})
                     print(f"⚠️ 清理磁盘 {disk} 失败: {e}")
 
-            # ✅ 3. 删除配置文件
             if os.path.exists(EC_CFG_PATH):
                 os.remove(EC_CFG_PATH)
 
-            # ✅ 4. 删除索引文件
             if os.path.exists(EC_IDX_PATH):
                 os.remove(EC_IDX_PATH)
 
-            # ✅ 5. 返回详细结果
             return jsonify({
                 "success": True,
                 "message": "纠删码配置已成功删除",
@@ -2630,7 +2594,6 @@ def api_ec_config():
 
         except Exception as e:
             return jsonify({"error": f"删除配置失败: {str(e)}"}), 500
-    # ----- 原有的GET和POST逻辑保持不变 -----
     def _capacity_estimate(disks_norm: list, k: int):
         info = get_disk_info()
         info_map = { _norm_abs(d["mount"]): d for d in info if "mount" in d }
@@ -2917,12 +2880,6 @@ def api_encode():
         return jsonify({'error': f'内部错误: {e}'}), 500
 
 
-# 文件: app.py
-
-# app.py -> 完整替換 @app.route('/api/upload', ...)
-
-# app.py -> 完整替換 @app.route('/api/upload', ...)
-
 @app.route('/api/upload', methods=['POST'])
 @permission_required('readwrite')
 def upload_file_with_ec():
@@ -3024,14 +2981,15 @@ def upload_file_with_ec():
             import traceback
             traceback.print_exc()
             return jsonify({'error': f'處理上傳時發生嚴重錯誤: {e}'}), 500
-# ===== [最终修复 1/3] 重写 list_files 函数 =====
+
+
 @app.route('/api/list', methods=['GET'])
 @permission_required('readonly')
 def list_files():
     full_path_from_request = request.args.get('path', '/')
     keyword = request.args.get('q', '').strip().lower()
 
-    # --- 分支 1: 处理纠删码卷 (保持不变) ---
+    # 纠删码卷
     if _is_ec_volume(full_path_from_request):
         idx = _load_json(EC_IDX_PATH, {"files": {}})
         items, now_ts = [], int(time.time())
@@ -3084,7 +3042,6 @@ def list_files():
             if not is_path_allowed(full_path):
                 return jsonify({'error': '非法路径或不允许访问的磁盘'}), 403
 
-            # ✅ 关键修复: 优先检查加密状态
             if encryption_manager.is_path_encrypted(full_path):
                 drive = encryption_manager._get_drive_for_path(full_path)
                 if drive and drive not in encryption_manager.unlocked_keys:
@@ -3302,7 +3259,6 @@ def collab_upload():
     if not upload_path.startswith(shared_file_dir):
         return jsonify({'error': '无权上传到该目录'}), 403
 
-    # 后续复用原有上传逻辑...（与 upload_file_with_ec 相同的三个分支）
     if not uploaded_files or not all(f.filename for f in uploaded_files):
         return jsonify({'error': '未提供文件'}), 400
 
@@ -3607,7 +3563,7 @@ def start_libreoffice_service():
 
 def fetch_nas_center_config():
     """
-    [新增] 启动时从管理端获取配置 (如公网URL)
+    启动时从管理端获取配置 (如公网URL)
     """
     global NAS_CENTER_PUBLIC_URL
 
@@ -4270,7 +4226,6 @@ def decrypt_disk_permanently_api():
 
     norm_drive = _norm_abs(drive) # 标准化路径作为Key
 
-    # ✅ 定义状态更新回调函数
     def update_status_callback(drive_key, message, percent):
         global encryption_tasks_status
         if percent == -1: # 发生错误
@@ -4368,7 +4323,6 @@ def set_encryption_password():
 
     if keys_for_encryption:
 
-        # ✅ 定义状态更新回调函数
         def update_status_callback(drive_key, message, percent):
             global encryption_tasks_status
             if percent == -1: # 发生错误
@@ -4460,7 +4414,7 @@ def get_node_info():
 @app.route('/api/internal/encryption/encrypt-disk', methods=['POST'])
 def internal_encrypt_disk():
     """
-    [新增] 供管理端调用：启用磁盘加密
+    供管理端调用：启用磁盘加密
     需在Header中携带 X-NAS-Secret 验证
     """
     secret = request.headers.get('X-NAS-Secret')
@@ -4550,7 +4504,7 @@ def api_convert_to_pdf():
 @app.route('/api/internal/encryption/unlock-disk', methods=['POST'])
 def internal_unlock_disk():
     """
-    [新增] 供管理端调用：远程解锁磁盘
+    供管理端调用：远程解锁磁盘
     """
     secret = request.headers.get('X-NAS-Secret')
     if secret != NAS_SHARED_SECRET:
@@ -4589,7 +4543,7 @@ def internal_decrypt_disk():
     print(f"[客户端] 🔓 收到解密请求: {drive}")
 
     try:
-        # ✅ 同步执行,不使用后台线程
+        # 解密完成后才返回处理结果。
         result = encryption_manager.decrypt_disk_permanently(drive, password)
 
         processed = result.get('processed_files', 0)
@@ -4622,7 +4576,7 @@ def internal_decrypt_disk():
 # ==============================================================
 @app.route('/api/internal/encryption/lock-disk', methods=['POST'])
 def internal_lock_disk():
-    """[新增] 供管理端调用：锁定磁盘"""
+    """供管理端调用：锁定磁盘"""
     secret = request.headers.get('X-NAS-Secret')
     if secret != NAS_SHARED_SECRET:
         return jsonify({"error": "权限不足"}), 403
@@ -4645,11 +4599,11 @@ def internal_lock_disk():
 
 
 # ==============================================================
-# 🔑 供管理端远程调用：修改加密密码
+# 管理端远程修改加密密码
 # ==============================================================
 @app.route('/api/internal/encryption/change-password', methods=['POST'])
 def internal_change_password():
-    """[新增] 供管理端调用：修改磁盘加密密码"""
+    """供管理端调用：修改磁盘加密密码"""
     secret = request.headers.get('X-NAS-Secret')
     if secret != NAS_SHARED_SECRET:
         return jsonify({"error": "权限不足"}), 403
@@ -4798,7 +4752,6 @@ def add_encrypted_drive():
 def api_pool_status():
     """获取存储池状态"""
     try:
-        # 注意：这里修正了模块名为大写 Storage_pool，与 import 保持一致
         status = Storage_pool.get_pool_status()
         return jsonify(status)
     except Exception as e:
@@ -5095,7 +5048,6 @@ def get_recent():
         if not user_id: return jsonify({'error': '未登录'}), 401
 
         db = get_db()
-        # ✅ 修改：只获取最近的 10 条用于显示
         rows = db.execute("SELECT * FROM recent_files WHERE user_id = ? ORDER BY accessed_at DESC LIMIT 10",
                           (user_id,)).fetchall()
 
@@ -5133,7 +5085,7 @@ def add_recent():
                 (user_id, path, name, is_dir)
             )
 
-            # 3. ✅ 修改：自动清理，只保留最近的 10 条记录
+            # 每个用户最多保留十条最近访问记录。
             # (即：删除那些 ID 不在“按时间倒序排列的前 10 个 ID”之列的记录)
             db.execute("""
                 DELETE FROM recent_files 
@@ -5263,8 +5215,7 @@ def create_preview_session():
 
         # ==================== 1. 处理纠删码卷 (EC) ====================
         if _is_ec_volume(file_path):
-            # EC 文件被切分了，不能直接预览物理文件
-            # 我们需要先把它解码还原到一个临时文件中
+            # 预览前需要将 EC 分片解码到临时文件。
             try:
                 # 解析逻辑路径
                 name = file_path.replace("\\", "/").strip("/").split("/", 1)[-1]
@@ -5364,7 +5315,7 @@ def create_preview_session():
 
         # 检查文件类型 (简单的扩展名检查)
         if file_type == 'pdf':
-            # 注意：如果是临时文件，可能没有后缀，所以这里主要信赖前端传来的类型
+            # 临时文件可能没有扩展名，预览类型由前端传入。
             pass
 
         session_id = secrets.token_urlsafe(32)
@@ -5532,7 +5483,7 @@ def register_to_master():
 
         if node_config and 'ip' in node_config:
             local_ip = node_config['ip']
-            local_port = node_config.get('port', FLASK_PORT)  # ← 从配置读取端口
+            local_port = node_config.get('port', FLASK_PORT)
             print(f"[使用配置] IP={local_ip}, Port={local_port}")
         else:
             print("⚠️  警告：node_config.json 中未配置 'ip' 字段")
@@ -5545,7 +5496,7 @@ def register_to_master():
         data = {
             "node_id": THIS_NODE_ID,
             "ip": local_ip,
-            "port": local_port,  # ← 使用从配置读取的端口
+            "port": local_port,
             "status": "online"
         }
 
@@ -5577,7 +5528,6 @@ def update_nas_center_url_periodically():
         except Exception as e:
             print(f"⚠️ 更新管理端地址失败: {e}")
 
-# ✅ 保留这个新的
 def report_disks():
     """每隔 60 秒上报一次磁盘信息"""
     while True:
@@ -5659,7 +5609,6 @@ from filemanager import file_bp
 
 app.register_blueprint(file_bp)
 
-# 文件: 客户端 app.py (最末尾)
 
 # ==========================================
 # 主程序入口
@@ -5692,8 +5641,7 @@ if __name__ == '__main__':
 
     if need_setup:
         # ========== 配置向导模式 ==========
-        # 即使是因为密钥错误进入这里，node_config 文件依然存在
-        # 我们不会删除它，以便前端可以读取旧的 IP 和 ID
+        # 配置向导会用已有的节点配置回填 IP 和 ID。
         app.config['SETUP_MODE'] = True
 
         try:
@@ -5719,7 +5667,7 @@ if __name__ == '__main__':
         print(f"🆔  节点ID: {THIS_NODE_ID}")
 
         ohm_proc = None
-        lo_proc = None  # [新增] LibreOffice 进程变量
+        lo_proc = None
 
         register_to_master()
 
@@ -5727,13 +5675,12 @@ if __name__ == '__main__':
             # 1. 启动 LibreHardwareMonitor (硬件监控)
             ohm_proc = start_librehardwaremonitor()
 
-            # 2. 启动 LibreOffice (文档预览服务) [新增]
+            # 2. 启动 LibreOffice 文档预览服务
             lo_proc = start_libreoffice_service()
 
             # 3. 获取公网配置
             fetch_nas_center_config()
 
-            # ✅ 启动定期更新线程
             update_thread = threading.Thread(target=update_nas_center_url_periodically, daemon=True)
             update_thread.start()
             print("✅  已启动公网地址定期更新任务(每5分钟)")
@@ -5777,7 +5724,7 @@ if __name__ == '__main__':
                 except Exception as e:
                     print(f"   ⚠️  关闭 LibreHardwareMonitor 时出错: {e}")
 
-            # 7. 关闭 LibreOffice [新增]
+            # 7. 关闭 LibreOffice
             if lo_proc and lo_proc != "already_running":
                 print("   - 正在关闭 LibreOffice...")
                 try:

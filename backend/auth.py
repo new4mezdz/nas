@@ -1,11 +1,10 @@
-# 文件: backend/auth.py (完整修复版)
 
 from flask import request, jsonify, session, g
 from functools import wraps
 import jwt
 from datetime import datetime, timedelta
 
-# ⚠️ 这个密钥必须与管理端完全一致
+# 节点与管理端共用此密钥。
 ACCESS_TOKEN_SECRET = 'your-access-token-secret-key'
 
 
@@ -100,8 +99,6 @@ def init_auth(app):
         if not username or not password:
             return jsonify({'error': '用户名和密码不能为空'}), 400
 
-        # 这里需要连接到你的用户数据库
-        # 示例代码,需要根据实际情况修改
         from common import get_db
         db = get_db()
 
@@ -113,7 +110,6 @@ def init_auth(app):
         if not user:
             return jsonify({'error': '用户不存在'}), 401
 
-        # 验证密码 (假设你使用了 werkzeug 的密码哈希)
         from werkzeug.security import check_password_hash
         if not check_password_hash(user['password'], password):
             return jsonify({'error': '密码错误'}), 401

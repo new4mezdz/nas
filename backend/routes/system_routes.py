@@ -19,7 +19,7 @@ _app_context = {
     'THIS_NODE_ID': None,
     'NAS_CENTER_PUBLIC_URL': None,
     'NAS_CENTER_API_URL': None,
-    'encryption_manager': None,  # 新增
+    'encryption_manager': None,
 }
 
 def init_system_routes(load_json, ec_cfg_path, load_node_config, this_node_id, center_public_url, center_api_url, encryption_manager=None):
@@ -30,7 +30,7 @@ def init_system_routes(load_json, ec_cfg_path, load_node_config, this_node_id, c
     _app_context['THIS_NODE_ID'] = this_node_id
     _app_context['NAS_CENTER_PUBLIC_URL'] = center_public_url
     _app_context['NAS_CENTER_API_URL'] = center_api_url
-    _app_context['encryption_manager'] = encryption_manager  # 新增
+    _app_context['encryption_manager'] = encryption_manager
 
 @system_bp.route('/system-stats', methods=['GET'])
 def get_system_stats():
@@ -156,8 +156,8 @@ def get_disks_info():
                 'usage_percent': round((used / total * 100) if total > 0 else 0, 2),
                 'filesystem': disk.get('fstype', 'unknown'),
                 'device': disk.get('device', 'unknown'),
-                'is_encrypted': is_encrypted,  # 新增
-                'is_locked': is_locked,  # 新增
+                'is_encrypted': is_encrypted,
+                'is_locked': is_locked,
             })
 
         return jsonify(formatted_disks)

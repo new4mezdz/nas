@@ -1,6 +1,6 @@
 """
 文档播放器打包脚本
-使用 PyInstaller 将 document_player.py 打包成可执行文件
+使用 PyInstaller 将 4.py 打包成可执行文件
 """
 
 import os
@@ -16,17 +16,15 @@ def build_exe():
     """打包成可执行文件"""
     print("\n开始打包...")
 
-    # PyInstaller 打包命令
     cmd = [
         "pyinstaller",
-        "--name=文档播放器",           # 程序名称
-        "--onefile",                   # 打包成单个文件
-        "--windowed",                  # 不显示控制台窗口（GUI程序）
-        "--icon=NONE",                 # 如果有图标文件可以指定
-        "4.py"                         # 源文件
+        "--name=文档播放器",
+        "--onefile",
+        "--windowed",
+        "--icon=NONE",
+        "4.py"
     ]
 
-    # 执行打包
     result = subprocess.run(cmd)
 
     if result.returncode == 0:

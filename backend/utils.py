@@ -11,10 +11,10 @@ import glob
 import string
 from typing import List, Dict
 
-from common import BASE_DIRS  # 你的项目已有
+from common import BASE_DIRS
 
 
-# 可按需调整：最多自动发现多少个 sim_disk 目录
+# 自动探测每个根目录下的 sim_disk1 到 sim_diskN，0 表示只使用环境变量指定的目录。
 SIM_DISK_COUNT = 0
 
 
@@ -25,13 +25,12 @@ def _norm_abs(path: str) -> str:
 
 def _discover_sim_disks() -> List[str]:
     """
-    发现“目录式模拟盘”，优先级：
+    收集以下位置的模拟盘目录，去重后按路径排序。
       1) 环境变量 EC_SIM_DISKS（; 或 , 分隔，显式目录列表）
       2) 环境变量 EC_SIM_PATTERN（glob，如 D:\\sim_disk* 或 /mnt/sim_disk*）
       3) BASE_DIRS[0]/sim_disk1..N
       4) Windows 各盘根：X:\\sim_disk1..N
       5) Linux 常见挂载点：/mnt|/media|/data/sim_disk1..N
-    返回绝对路径的有序列表。
     """
     sim: set[str] = set()
 
@@ -102,6 +101,22 @@ def get_sys_info() -> Dict:
     }
 
 
+def _disk_usage_fields(mount: str) -> Dict:
+    usage = shutil.disk_usage(mount)
+    total = int(usage.total)
+    used = int(usage.used)
+    free = int(usage.free)
+    return {
+        "total": total,
+        "free": free,
+        "used": used,
+        "percent": round(used / total * 100, 1) if total else 0.0,
+        "bytes_total": total,
+        "bytes_free": free,
+        "bytes_used": used,
+    }
+
+
 def get_disk_info() -> List[Dict]:
     """
     汇总可用磁盘/目录（真实盘 + 模拟盘目录），并对在 ec_config.json 中的盘
@@ -129,27 +144,18 @@ def get_disk_info() -> List[Dict]:
     except Exception as e:
         print(f"[EC配置] 读取失败: {e}")
 
-    # (A) 模拟盘目录
+    # 模拟盘显示所在卷的容量。
     for p_abs in _discover_sim_disks():
         try:
-            usage = shutil.disk_usage(p_abs)  # 用底层卷的容量
-            # mount 给原始样式；比较用 _norm_abs
-            mount_display = p_abs
-            total = int(usage.total)
-            used = int(usage.used)
-            free = int(usage.free)
-            percent = round(used / total * 100, 1) if total else 0.0
             disks.append({
-                "mount": mount_display,
+                "mount": p_abs,
                 "fstype": "sim",
-                "total": total, "free": free, "used": used, "percent": percent,
-                "bytes_total": total, "bytes_free": free, "bytes_used": used,
+                **_disk_usage_fields(p_abs),
                 "ec_scheme": ec_scheme if _norm_abs(p_abs) in ec_disks else ""
             })
         except Exception as e:
             print(f"[模拟盘] 读取失败 {p_abs}: {e}")
 
-    # (B) 真实磁盘分区
     try:
         parts = psutil.disk_partitions(all=False)
     except Exception as e:
@@ -160,16 +166,11 @@ def get_disk_info() -> List[Dict]:
         mount = part.mountpoint
         mount_norm = _norm_abs(mount)
         try:
-            usage = shutil.disk_usage(mount)
-            total = int(usage.total)
-            used = int(usage.used)
-            free = int(usage.free)
-            percent = round(used / total * 100, 1) if total else 0.0
+            capacity = _disk_usage_fields(mount)
             disks.append({
                 "mount": mount,
                 "fstype": part.fstype or "-",
-                "total": total, "free": free, "used": used, "percent": percent,
-                "bytes_total": total, "bytes_free": free, "bytes_used": used,
+                **capacity,
                 "ec_scheme": ec_scheme if mount_norm in ec_disks else ""
             })
         except Exception as e:

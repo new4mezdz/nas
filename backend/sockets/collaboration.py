@@ -17,7 +17,17 @@ def init_collaboration_events(socketio):
     注册所有协作相关的 WebSocket 事件
     在 app.py 中调用: init_collaboration_events(socketio)
     """
-    
+
+    def broadcast_users(doc_id):
+        users = doc_users[doc_id]
+        emit('users_update', {
+            'users': [
+                {'username': user['username'], 'avatar': user['avatar']}
+                for user in users.values()
+            ],
+            'count': len(users)
+        }, room=doc_id)
+
     @socketio.on('join_doc')
     def handle_join_doc(data):
         """用户加入文档编辑"""
@@ -34,14 +44,7 @@ def init_collaboration_events(socketio):
             'avatar': avatar
         }
         
-        # 广播用户列表更新（包含头像）
-        emit('users_update', {
-            'users': [
-                {'username': u['username'], 'avatar': u['avatar']}
-                for u in doc_users[doc_id].values()
-            ],
-            'count': len(doc_users[doc_id])
-        }, room=doc_id)
+        broadcast_users(doc_id)
         
         print(f"[协作] {username} 加入文档 {doc_id}，当前 {len(doc_users[doc_id])} 人")
     
@@ -56,13 +59,7 @@ def init_collaboration_events(socketio):
         if doc_id in doc_users and request.sid in doc_users[doc_id]:
             user_info = doc_users[doc_id].pop(request.sid)
             username = user_info['username'] if isinstance(user_info, dict) else user_info
-            emit('users_update', {
-                'users': [
-                    {'username': u['username'], 'avatar': u['avatar']}
-                    for u in doc_users[doc_id].values()
-                ],
-                'count': len(doc_users[doc_id])
-            }, room=doc_id)
+            broadcast_users(doc_id)
             print(f"[协作] {username} 离开文档 {doc_id}")
     
     
@@ -71,14 +68,8 @@ def init_collaboration_events(socketio):
         """用户断开连接"""
         for doc_id in list(doc_users.keys()):
             if request.sid in doc_users[doc_id]:
-                user_info = doc_users[doc_id].pop(request.sid)
-                emit('users_update', {
-                    'users': [
-                        {'username': u['username'], 'avatar': u['avatar']}
-                        for u in doc_users[doc_id].values()
-                    ],
-                    'count': len(doc_users[doc_id])
-                }, room=doc_id)
+                doc_users[doc_id].pop(request.sid)
+                broadcast_users(doc_id)
     
     
     @socketio.on('doc_change')

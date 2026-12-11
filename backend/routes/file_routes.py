@@ -374,7 +374,6 @@ def api_download():
             if not is_path_allowed(actual_path):
                 return jsonify({"error": "不允许访问该路径"}), 403
 
-            # 新增：判断是否为预览模式
             preview = request.args.get('preview', '').lower() == 'true'
 
             if encryption_manager.is_path_encrypted(actual_path):
@@ -1680,7 +1679,7 @@ def write_shard():
     data = request.json
     path = data.get('path', '')
     shard_hex = data.get('shard_data', '')
-    meta = data.get('meta')  # 新增：接收meta信息
+    meta = data.get('meta')
 
     if not path or not shard_hex:
         return jsonify({'error': '缺少参数'}), 400
@@ -1694,7 +1693,6 @@ def write_shard():
         with open(path, 'wb') as f:
             f.write(shard_data)
 
-        # 新增：写入meta.json
         if meta:
             # 从 xxx.blk_0 提取基础路径，生成 xxx.meta.json
             base_path = path.rsplit('.blk_', 1)[0]

@@ -1,8 +1,7 @@
-// 修复的 client/pwa/sw.js
-const CACHE_NAME = 'nas-pwa-v1.0.1';  // 更新版本号
+const CACHE_NAME = 'nas-pwa-v1.0.1';
 const API_CACHE_NAME = 'nas-api-cache-v1.0.1';
 
-// 修复：移除外部CDN资源，避免CORS问题
+// 安装时只预缓存同源资源。
 const STATIC_CACHE_URLS = [
   '/',
   '/static/app.js',
@@ -10,10 +9,6 @@ const STATIC_CACHE_URLS = [
   '/static/pwa/manifest.json',
   '/static/pwa/icons/icon-192.png',
   '/static/pwa/icons/icon-512.png'
-  // 移除外部CDN，因为它们有CORS限制：
-  // 'https://cdn.tailwindcss.com',
-  // 'https://unpkg.com/vue@3/dist/vue.global.prod.js',
-  // 'https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js'
 ];
 
 const CACHEABLE_APIS = [
