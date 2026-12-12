@@ -64,6 +64,21 @@ def is_path_allowed(path):
     return False
 
 
+def get_drive_root(path):
+    """取路径所在盘的根目录，如 'F:/lt/a.txt' -> 'F:/'。
+
+    盘符不在 BASE_DIRS 里或盘不存在时返回 None，不会退回到别的盘。
+    写文件前定位目标盘要用这个，get_base_dir_for_path 拿到裸盘符 'F:' 时会匹配到第一个存在的盘。
+    """
+    drive = os.path.splitdrive(path)[0]
+    if not drive:
+        return None
+    root = drive.upper() + '/'
+    if root in BASE_DIRS and os.path.exists(root):
+        return root
+    return None
+
+
 def get_base_dir_for_path(path):
     """按盘符前缀或文件位置查找根目录，找不到时取首个可用盘符。"""
     logger.debug(f"get_base_dir_for_path 输入路径: {path}")

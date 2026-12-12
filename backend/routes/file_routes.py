@@ -11,7 +11,7 @@ from flask import Blueprint, request, jsonify, send_file
 
 from common import (
     get_available_drives, get_actual_file_path,
-    is_path_allowed, get_base_dir_for_path, _is_ec_volume
+    is_path_allowed, get_drive_root, _is_ec_volume
 )
 from config import runtime_config
 from permission_decorator import permission_required
@@ -817,7 +817,7 @@ def move_entry():
             source_actual = get_actual_file_path(source_full_path)
 
             target_drive = os.path.splitdrive(target_full_path)[0]
-            target_base_dir = get_base_dir_for_path(target_drive)
+            target_base_dir = get_drive_root(target_full_path)
             if not target_base_dir:
                 return jsonify({"error": "目标路径无效"}), 403
 
@@ -955,7 +955,7 @@ def copy_entry():
 
     def write_to_physical(file_data, target_path):
         target_drive = os.path.splitdrive(target_path)[0]
-        target_base_dir = get_base_dir_for_path(target_drive)
+        target_base_dir = get_drive_root(target_path)
         if not target_base_dir:
             raise Exception("目标路径无效")
 
@@ -1066,7 +1066,7 @@ def copy_entry():
             source_actual = get_actual_file_path(source_full_path)
 
             target_drive = os.path.splitdrive(target_full_path)[0]
-            target_base_dir = get_base_dir_for_path(target_drive)
+            target_base_dir = get_drive_root(target_full_path)
             if not target_base_dir:
                 return jsonify({"error": "目标路径无效"}), 403
 

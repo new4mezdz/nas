@@ -168,7 +168,7 @@ from routes import (
 )
 
 # 旧版文件管理接口
-from filemanager import file_bp as filemanager_bp
+from filemanager import file_bp as filemanager_bp, init_filemanager
 
 
 def init_all_routes():
@@ -226,6 +226,8 @@ def init_all_routes():
         encryption_manager=encryption_manager,
         storage_pool=Storage_pool
     )
+
+    init_filemanager(encryption_manager=encryption_manager)
 
 
 def register_blueprints():

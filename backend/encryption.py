@@ -352,17 +352,17 @@ class EncryptionManager:
                 "error": f"加密失败: {str(e)}"
             }
 
-    def encrypt_disk_permanently(self, drive_path: str, key: bytes, status_callback=None) -> dict:
+    def encrypt_disk_permanently(self, drive_path: str, key: bytes, status_callback=None, action: str = "加密") -> dict:
         """
         永久加密一个磁盘上的所有明文文件。
-        status_callback 接收盘符、状态消息和进度百分比。
+        status_callback 接收盘符、状态消息和进度百分比；action 只用于进度文字，换钥时传“重新加密”。
         """
         norm_drive = _norm_abs(drive_path)
         if not key:
             raise EncryptionError("必须提供有效的加密密钥")
 
         if status_callback:
-            status_callback(norm_drive, f"磁盘 {norm_drive}：开始加密...", 0)
+            status_callback(norm_drive, f"磁盘 {norm_drive}：开始{action}...", 0)
 
         processed_files = 0
         failed_files = []
@@ -375,7 +375,7 @@ class EncryptionManager:
                            not d.startswith('.') and d not in ('node_modules', '__pycache__', '$RECYCLE.BIN')]
                 total_files_to_scan += len([f for f in files if not f.endswith('.encrypted')])
             if status_callback:
-                status_callback(norm_drive, f"磁盘 {norm_drive}：扫描到 {total_files_to_scan} 个文件，开始加密...",
+                status_callback(norm_drive, f"磁盘 {norm_drive}：扫描到 {total_files_to_scan} 个文件，开始{action}...",
                                 0)
         except Exception as e:
             logger.warning(f"扫描文件总数失败: {e}")
@@ -409,21 +409,39 @@ class EncryptionManager:
                     if status_callback and processed_files % 20 == 0:  # 每处理20个文件报告一次
                         percent = (processed_files / total_files_to_scan * 100) if total_files_to_scan > 0 else 0
                         status_callback(norm_drive,
-                                        f"磁盘 {norm_drive}：正在加密... ({processed_files} / {total_files_to_scan})",
+                                        f"磁盘 {norm_drive}：正在{action}... ({processed_files} / {total_files_to_scan})",
                                         percent)
 
                 except Exception as e:
-                    logger.error(f"加密失败: {file_path}, 错误: {e}")
+                    logger.error(f"{action}失败: {file_path}, 错误: {e}")
                     failed_files.append({"path": file_path, "error": str(e)})
 
         if status_callback:
-            status_callback(norm_drive, f"磁盘 {norm_drive}：加密完成。共处理 {processed_files} 个文件", 100)
+            status_callback(norm_drive, f"磁盘 {norm_drive}：{action}完成。共处理 {processed_files} 个文件", 100)
 
-        logger.info(f"磁盘 {norm_drive} 加密完成。")
+        logger.info(f"磁盘 {norm_drive} {action}完成。")
         return {
             "processed_files": processed_files,
             "failed_files": failed_files
         }
+
+    def reencrypt_disk(self, drive_path: str, old_key: bytes, new_key: bytes, status_callback=None) -> dict:
+        """改密码后把盘上的密文从旧密钥换成新密钥。
+
+        XOR 可以叠加：用旧密钥解开再用新密钥加密，等于用两把密钥的异或值处理一遍，
+        所以直接走 encrypt_disk_permanently，扫描范围和加密、解密时完全一致。
+        换钥过程中磁盘保持锁定，免得读写到新旧密钥混在一起的文件；原来是解锁状态的，换完用新密钥解锁。
+        """
+        norm_drive = _norm_abs(drive_path)
+        was_unlocked = norm_drive in self.unlocked_keys
+        self.lock(norm_drive)
+
+        delta = bytes(a ^ b for a, b in zip(old_key, new_key))
+        result = self.encrypt_disk_permanently(norm_drive, delta, status_callback, action="重新加密")
+
+        if was_unlocked:
+            self.unlocked_keys[norm_drive] = new_key
+        return result
 
     # 永久解密磁盘
     def decrypt_disk_permanently(self, drive_path: str, password: str, status_callback=None) -> dict:

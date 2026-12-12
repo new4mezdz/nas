@@ -856,8 +856,8 @@ def export_all_ec_files():
     if not target_disk:
         return jsonify({"error": "请指定目标磁盘"}), 400
 
-    from common import get_base_dir_for_path
-    target_base_dir = get_base_dir_for_path(target_disk)
+    from common import get_drive_root
+    target_base_dir = get_drive_root(target_disk)
     if not target_base_dir or not os.path.exists(target_base_dir):
         return jsonify({"error": "目标磁盘不存在"}), 400
 

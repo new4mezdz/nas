@@ -2494,12 +2494,12 @@ async decryptDiskPermanently(drive) {
         }
 
         try {
-            await axios.post('/api/encryption/set-password', {
+            const res = await axios.post('/api/encryption/set-password', {
                 drives: [drive],
                 old_password: old_password,
                 new_password: new_password
             });
-            this.showToast(`磁盘 ${drive} 密码设置成功`, 'success');
+            this.showToast(res.data.message || `磁盘 ${drive} 密码设置成功`, 'success');
             await this.fetchEncryptionStatus();
         } catch (error) {
             this.showToast(`设置密码失败: ${error.response?.data?.error || error.message}`, 'error');
@@ -3331,7 +3331,7 @@ openECDetailConfig() {
 
 
     // 取消纠删码配置
-async removeEcConfig() {
+async removeEcConfig(win) {
   if (!this.user.is_admin) {
     this.showToast('需要管理员权限', 'error');
     return;
@@ -3355,6 +3355,9 @@ async removeEcConfig() {
         w.sidebar.storage = this.buildStorageList();
       }
     });
+
+    // 从“纠删码详细配置”窗口删除时，窗口里显示的配置已经不存在了，直接关掉
+    if (win) this.closeWindow(win.id);
 
   } catch (error) {
     this.showToast(`删除失败: ${error.response?.data?.error || error.message}`, 'error');

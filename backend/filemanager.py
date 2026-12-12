@@ -1,10 +1,17 @@
 import os
 import shutil
+from datetime import datetime
 from flask import Blueprint, request, jsonify, session
 from common import get_actual_file_path, is_path_allowed, _is_ec_volume
 from permission_decorator import permission_required
 
 file_bp = Blueprint('filemanager', __name__, url_prefix='/api')
+
+_ctx = {'encryption_manager': None}
+
+
+def init_filemanager(encryption_manager):
+    _ctx['encryption_manager'] = encryption_manager
 
 
 @file_bp.route('/mkdir', methods=['POST'])
@@ -60,6 +67,11 @@ def edit_file():
         return jsonify({'error': '文件不存在或不是文件'}), 404
     if not is_path_allowed(actual_path):
         return jsonify({"error": "路径不在允许的目录中"}), 403
+
+    # 在线编辑按明文读写，用在加密盘上会读出乱码、保存时把密文覆盖成明文
+    encryption_manager = _ctx['encryption_manager']
+    if encryption_manager and encryption_manager.is_path_encrypted(actual_path):
+        return jsonify({"error": "加密磁盘上的文件暂不支持在线编辑"}), 501
 
     if request.method == 'GET':
         try:
