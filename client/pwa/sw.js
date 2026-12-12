@@ -19,28 +19,23 @@ const CACHEABLE_APIS = [
 
 // 安装事件：缓存静态资源
 self.addEventListener('install', (event) => {
-  console.log('[SW] 安装中...');
 
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then(async (cache) => {
-        console.log('[SW] 缓存静态资源');
 
         // 逐个缓存，避免因为单个失败导致整体失败
         const cachePromises = STATIC_CACHE_URLS.map(async (url) => {
           try {
             await cache.add(url);
-            console.log(`[SW] 缓存成功: ${url}`);
           } catch (error) {
             console.warn(`[SW] 缓存失败: ${url}`, error);
           }
         });
 
         await Promise.allSettled(cachePromises);
-        console.log('[SW] 静态资源缓存完成');
       })
       .then(() => {
-        console.log('[SW] 安装完成');
         return self.skipWaiting();
       })
       .catch((error) => {
@@ -53,7 +48,6 @@ self.addEventListener('install', (event) => {
 
 // 激活事件：清理旧缓存
 self.addEventListener('activate', (event) => {
-  console.log('[SW] 激活中...');
 
   event.waitUntil(
     caches.keys()
@@ -61,14 +55,12 @@ self.addEventListener('activate', (event) => {
         return Promise.all(
           cacheNames.map((cacheName) => {
             if (cacheName !== CACHE_NAME && cacheName !== API_CACHE_NAME) {
-              console.log('[SW] 删除旧缓存:', cacheName);
               return caches.delete(cacheName);
             }
           })
         );
       })
       .then(() => {
-        console.log('[SW] 激活完成');
         return self.clients.claim();
       })
   );
@@ -110,7 +102,6 @@ async function handleApiRequest(request) {
 
     return networkResponse;
   } catch (error) {
-    console.log('[SW] 网络请求失败，尝试缓存:', request.url);
 
     const cachedResponse = await caches.match(request);
     if (cachedResponse) {
@@ -156,7 +147,6 @@ async function handleStaticRequest(request) {
 
     return networkResponse;
   } catch (error) {
-    console.log('[SW] 静态资源请求失败:', request.url);
 
     if (request.headers.get('Accept')?.includes('text/html')) {
       return new Response(`
@@ -175,7 +165,7 @@ async function handleStaticRequest(request) {
         </head>
         <body>
           <div class="offline-msg">
-            <div class="icon">📡</div>
+            <div class="icon" style="color: #9ca3af;"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block"><path d="M18.364 5.636a9 9 0 010 12.728m0 0l-2.829-2.829m2.829 2.829L21 21M15.536 8.464a5 5 0 010 7.072m0 0l-2.829-2.829m-4.243 2.829a4.978 4.978 0 01-1.414-2.83m-1.414 5.658a9 9 0 01-2.167-9.238m7.824 2.167a1 1 0 111.414 1.414m-1.414-1.414L3 3m8.293 8.293l1.414 1.414"/></svg></div>
             <h1>离线模式</h1>
             <p>当前网络连接不可用，请检查网络连接后重试。</p>
             <button class="retry-btn" onclick="window.location.reload()">重新连接</button>
@@ -211,5 +201,4 @@ async function clearAllCaches() {
   await Promise.all(
     cacheNames.map(cacheName => caches.delete(cacheName))
   );
-  console.log('[SW] 所有缓存已清理');
 }

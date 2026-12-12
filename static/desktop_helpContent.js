@@ -1,24 +1,23 @@
-// desktop_helpContent.js - 客户端帮助文档内容配置
 const helpContent = {
     // 目录
     chapters: [
-        { id: 'quickstart', title: '快速入门', icon: '🚀' },
-        { id: 'files', title: '文件管理', icon: '📁' },
-        { id: 'pool', title: '空间池', icon: '📦' },
-        { id: 'disk', title: '磁盘管理', icon: '💿' },
-        { id: 'system', title: '系统信息', icon: '📊' },
-        { id: 'settings', title: '个性化设置', icon: '⚙️' },
-        { id: 'faq', title: '常见问题', icon: '💡' }
+        { id: 'quickstart', title: '快速入门', icon: 'rocket' },
+        { id: 'files', title: '文件管理', icon: 'folder' },
+        { id: 'pool', title: '空间池', icon: 'cube' },
+        { id: 'disk', title: '磁盘管理', icon: 'hard-drive' },
+        { id: 'system', title: '系统信息', icon: 'chart-bar' },
+        { id: 'settings', title: '个性化设置', icon: 'cog' },
+        { id: 'faq', title: '常见问题', icon: 'lightbulb' }
     ],
 
     // 各章节内容
     sections: {
-        // ========== 快速入门 ==========
+        // 快速入门
         quickstart: {
             title: '快速入门',
             blocks: [
                 { type: 'text', content: '欢迎使用 NAS Web Desktop！这是您的个人网络存储空间，可以像操作本地电脑一样管理您的文件。' },
-                { type: 'image', src: '/images/help/desktop-overview.png', caption: '桌面主界面' },
+                { type: 'image', src: 'static/images/help/desktop-overview.png', caption: '桌面主界面' },
 
                 { type: 'heading', content: '桌面布局' },
 
@@ -30,26 +29,26 @@ const helpContent = {
                 ]},
 
                 { type: 'heading', content: '快速搜索' },
-                { type: 'text', content: '点击任务栏的搜索图标或使用快捷键，可以快速搜索应用和文件。' },
+                { type: 'text', content: '点击任务栏的“搜索”按钮或按 Ctrl+K，可以快速搜索应用和文件。' },
                 { type: 'list', items: [
                     { label: '搜索应用', desc: '输入应用名称如"文件"、"磁盘"快速打开' },
                     { label: '搜索文件', desc: '输入文件名关键词，全盘搜索文件' },
-                    { type: 'image', src: '/images/help/desktop-search-bar.png', caption: '顶部抽屉搜索栏' },
+                    { type: 'image', src: 'static/images/help/desktop-search-bar.png', caption: '全局搜索' },
                 ]},
-                { type: 'tip', content: '使用上下箭头键选择搜索结果，回车键确认。' }
+                { type: 'tip', content: '使用上下箭头键选择搜索结果，回车键确认，Esc 关闭。' }
             ]
         },
 
-        // ========== 文件管理 ==========
+        // 文件管理
         files: {
             title: '文件管理',
             blocks: [
                 { type: 'text', content: '文件管理器是您管理存储文件的主要工具，支持上传、下载、复制、移动、删除、分享以及在线协作等高级功能。' },
-                { type: 'image', src: '/images/help/files-manager-main.png', caption: '文件管理器界面' },
+                { type: 'image', src: 'static/images/help/files-manager-main.png', caption: '文件管理器界面' },
 
                 { type: 'heading', content: '界面布局' },
                 { type: 'list', items: [
-                    { label: '左侧边栏', desc: '显示物理磁盘、空间池、逻辑卷及“纠删码卷”等存储位置。' },
+                    { label: '左侧边栏', desc: '显示物理磁盘、空间池、逻辑卷及"纠删码卷"等存储位置。' },
                     { label: '工具栏', desc: '提供上传、新建、重命名、删除、剪切/复制/粘贴及搜索功能。' },
                     { label: '视图切换', desc: '位于工具栏右侧，可快速切换列表或网格显示模式。' }
                 ]},
@@ -57,24 +56,24 @@ const helpContent = {
                 { type: 'heading', content: '视图模式切换' },
                 { type: 'text', content: '您可以根据需要随时切换文件的呈现方式：' },
                 { type: 'list', items: [
-                    { label: '📋 列表视图', desc: '显示文件名、大小、修改时间等详细元数据，适合精确查找。' },
-                    { label: '⊞ 网格视图', desc: '以大图标形式展示，方便快速预览图片或多媒体文件。' }
+                    { icon: 'clipboard', label: '列表视图', desc: '显示文件名、大小、修改时间等详细元数据，适合精确查找。' },
+                    { icon: 'view-grid', label: '网格视图', desc: '以大图标形式展示，方便快速预览图片或多媒体文件。' }
                 ]},
 
                 { type: 'heading', content: '文件预览功能' },
                 { type: 'text', content: '系统集成了强大的多媒体预览引擎，支持以下格式的直接查看：' },
                 { type: 'list', items: [
-                    { label: '🖼️ 图片', desc: '支持 JPG, PNG, GIF, WebP 等主流图像格式预览。' },
-                    { label: '🎬 视频', desc: '支持 MP4, WebM 等浏览器原生支持的视频格式播放。' },
-                    { label: '🎵 音频', desc: '支持 MP3, WAV 等音频文件在线试听。' },
-                    { label: '📄 文档', desc: '支持 PDF 格式文件的在线阅读。' },
-                    { label: '📝 文本', desc: '支持 TXT,代码文件等纯文本格式的查看。' }
+                    { icon: 'photograph', label: '图片', desc: '支持 JPG, PNG, GIF, WebP 等主流图像格式预览。' },
+                    { icon: 'film', label: '视频', desc: '支持 MP4, WebM 等浏览器原生支持的视频格式播放。' },
+                    { icon: 'music', label: '音频', desc: '支持 MP3, WAV 等音频文件在线试听。' },
+                    { icon: 'document', label: '文档', desc: '支持 PDF 格式文件的在线阅读。' },
+                    { icon: 'pencil-alt', label: '文本', desc: '支持 TXT,代码文件等纯文本格式的查看。' }
                 ]},
 
                 { type: 'heading', content: '在线文档协作' },
                 { type: 'text', content: '系统集成了 Univer 在线编辑器，支持无需下载即可直接编辑文档。' },
                 { type: 'tip', content: '双击支持的表格或文档文件，系统将自动打开在线编辑窗口，支持实时保存。' },
-                { type: 'image', src: '/images/help/files-editor-univer.png', caption: 'Univer 在线文档编辑界面' },
+                { type: 'image', src: 'static/images/help/files-editor-univer.png', caption: 'Univer 在线文档编辑界面' },
 
                 { type: 'heading', content: '文件分享链接' },
                 { type: 'text', content: '您可以为文件创建外链分享，系统将生成唯一的访问地址。' },
@@ -82,13 +81,13 @@ const helpContent = {
                     { label: '分享有效期', desc: '默认分享链接有效期通常为 24 小时。' },
                     { label: '密码保护', desc: '系统会随机生成访问密码，确保只有获得授权的用户才能访问。' },
                     { label: '一键复制', desc: '分享成功后，可一键复制链接和密码发送给对方。' },
-                    { type: 'image', src: '/images/help/files-share-link.png', caption: '生成的分享链接及提取码界面' },
+                    { type: 'image', src: 'static/images/help/files-share-link.png', caption: '生成的分享链接及提取码界面' },
                 ]},
 
                 { type: 'heading', content: '加密卷与存储安全' },
                 { type: 'text', content: '系统支持访问受保护的纠删码卷（EC Volume）和加密物理磁盘。' },
                 { type: 'list', items: [
-                    { label: '加密标识', desc: '侧边栏中带有“纠删码卷”标签的区域受容错保护。' },
+                    { label: '加密标识', desc: '侧边栏中带有"纠删码卷"标签的区域受容错保护。' },
                     { label: '锁定状态', desc: '若磁盘已加密，您需要先在磁盘管理中输入密码解锁，才能在文件管理器中看到其内容。' },
                 ]},
 
@@ -96,18 +95,18 @@ const helpContent = {
                 { type: 'list', items: [
                     { label: '多选操作', desc: '按住 Ctrl 键或使用全选按钮，可批量执行下载、移动或删除。' },
                     { label: '搜索过滤', desc: '使用工具栏搜索框，可根据文件名在当前目录下快速过滤。' },
-                    { label: '智能路径', desc: '路径栏支持点击跳转，也支持通过“前进/返回”按钮快速导航历史记录。' }
+                    { label: '智能路径', desc: '路径栏支持点击跳转，也支持通过"前进/返回"按钮快速导航历史记录。' }
                 ]},
                 { type: 'warning', content: '在对加密卷或空间池执行删除操作前，请务必确认数据已备份，此类操作无法撤销。' }
             ]
         },
 
-        // ========== 空间池 ==========
+        // 空间池
         pool: {
             title: '空间池',
             blocks: [
                 { type: 'text', content: '空间池可以将多个物理磁盘合并为一个统一的存储空间，并通过"逻辑卷"进行分类管理。' },
-                { type: 'image', src: '/images/help/pool-management.png', caption: '空间池管理界面' },
+                { type: 'image', src: 'static/images/help/pool-management.png', caption: '空间池管理界面' },
 
                 { type: 'heading', content: '基本概念' },
                 { type: 'list', items: [
@@ -147,15 +146,15 @@ const helpContent = {
             ]
         },
 
-        // ========== 磁盘管理 ==========
+        // 磁盘管理
         disk: {
             title: '磁盘管理',
             blocks: [
-                { type: 'text', content: '磁盘管理是系统的核心安全与可靠性中心，主要包含“加密管理”与“容错管理（纠删码）”两大功能模块，用于保护数据不被非法访问，并在硬件损坏时确保数据不丢失。' },
+                { type: 'text', content: '磁盘管理是系统的核心安全与可靠性中心，主要包含"加密管理"与"容错管理（纠删码）"两大功能模块，用于保护数据不被非法访问，并在硬件损坏时确保数据不丢失。' },
 
-                { type: 'heading', content: '🔐 加密管理 (Encryption)' },
+                { type: 'heading', content: '加密管理 (Encryption)' },
                 { type: 'text', content: '系统提供工业级的磁盘加密功能，支持物理硬盘和容量池的独立加密。' },
-                { type: 'image', src: '/images/help/disk-encryption-console.png', caption: '磁盘与容量池加密控制台' },
+                { type: 'image', src: 'static/images/help/disk-encryption-console.png', caption: '磁盘与容量池加密控制台' },
                 { type: 'list', items: [
                     { label: '磁盘加密', desc: '为独立物理硬盘设置密码，保护底层数据安全。' },
                     { label: '容量池加密', desc: '支持对整个存储池或池内特定的逻辑卷进行二次加密。' },
@@ -164,9 +163,9 @@ const helpContent = {
                 ]},
                 { type: 'warning', content: '加密密码不会存储在云端或系统后台，一旦遗忘，数据将无法找回！' },
 
-                { type: 'heading', content: '🛡️ 容错管理 (纠删码/RAID)' },
+                { type: 'heading', content: '容错管理 (纠删码/RAID)' },
                 { type: 'text', content: '通过纠删码（Erasure Coding）技术，将数据分散存储在多块硬盘上，即使部分硬盘损坏，数据依然完整。' },
-                { type: 'image', src: '/images/help/disk-ec-raid-config.png', caption: '容错保护配置与监控' },
+                { type: 'image', src: 'static/images/help/disk-ec-raid-config.png', caption: '容错保护配置与监控' },
                 { type: 'list', items: [
                     { label: '配置方案', desc: '支持自定义 K（数据份数）+ M（容错份数）模式。' },
                     { label: '容错能力', desc: '例如 2+1 模式允许同时损坏 1 块硬盘，4+2 模式允许同时损坏 2 块。' },
@@ -176,20 +175,20 @@ const helpContent = {
 
                 { type: 'heading', content: '硬盘状态监控' },
                 { type: 'list', items: [
-                    { label: '🟢 在线 (Online)', desc: '硬盘运行正常，数据读写无误。' },
-                    { label: '🟡 已更换 (Replaced)', desc: '检测到新硬盘，需要执行数据恢复以重建丢失的切片。' },
-                    { label: '🔴 离线 (Offline)', desc: '硬盘连接断开或已损坏，需尽快处理以免超过冗余上限。' }
+                    { icon: 'dot-green', label: '在线 (Online)', desc: '硬盘运行正常，数据读写无误。' },
+                    { icon: 'dot-yellow', label: '已更换 (Replaced)', desc: '检测到新硬盘，需要执行数据恢复以重建丢失的切片。' },
+                    { icon: 'dot-red', label: '离线 (Offline)', desc: '硬盘连接断开或已损坏，需尽快处理以免超过冗余上限。' }
                 ]},
-                { type: 'tip', content: '在“容错管理”中，系统会根据磁盘容量差异给出容量预估，建议选择规格接近的硬盘以获得最大空间利用率。' }
+                { type: 'tip', content: '在"容错管理"中，系统会根据磁盘容量差异给出容量预估，建议选择规格接近的硬盘以获得最大空间利用率。' }
             ]
         },
 
-        // ========== 系统信息 ==========
+        // 系统信息
         system: {
             title: '系统信息',
             blocks: [
                 { type: 'text', content: '系统信息显示当前NAS节点的运行状态和资源使用情况。' },
-                { type: 'image', src: '/images/help/system-info-dashboard.png', caption: '系统信息界面' },
+                { type: 'image', src: 'static/images/help/system-info-dashboard.png', caption: '系统信息界面' },
 
                 { type: 'heading', content: '监控指标' },
                 { type: 'list', items: [
@@ -209,7 +208,7 @@ const helpContent = {
             ]
         },
 
-        // ========== 个性化设置 ==========
+        // 个性化设置
         settings: {
             title: '个性化设置',
             blocks: [
@@ -222,7 +221,7 @@ const helpContent = {
                     { label: '自定义图片', desc: '上传自己的图片作为背景' },
                     { label: '网络图片', desc: '输入图片URL使用网络图片' }
                 ]},
-                { type: 'image', src: '/images/help/settings-background.png', caption: '背景设置' },
+                { type: 'image', src: 'static/images/help/settings-background.png', caption: '背景设置' },
 
                 { type: 'heading', content: '个人设置' },
                 { type: 'text', content: '在开始菜单中打开"个人设置"，可以修改个人信息。' },
@@ -233,7 +232,7 @@ const helpContent = {
             ]
         },
 
-        // ========== 常见问题 ==========
+        // 常见问题
         faq: {
             title: '常见问题',
             blocks: [

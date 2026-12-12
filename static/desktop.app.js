@@ -75,6 +75,15 @@ createApp({
       showRebalanceDialog: false,
       rebalancePreview: null,
 
+      // 替换硬盘对话框
+      showReplaceDiskDialog: false,
+      replaceDiskForm: {
+        lostDisk: '',
+        newDisk: '',
+        availableDisks: [],
+        error: ''
+      },
+
       // 空间池配置对话框
       showPoolSetupDialog: false,
       poolSetupForm: {
@@ -104,23 +113,23 @@ createApp({
       volumeForm: {
         name: '',
         display_name: '',
-        icon: '📁',
+        icon: 'folder',
         strategy: 'largest_free',
         quota: 0,  // 0 表示不限制
         quotaUnit: 'GB', // 单位：GB 或 TB
         error: ''
       },
 
-      volumeIcons: ['📁', '🎬', '📄', '🎵', '🖼️', '🎮', '💼', '📦', '🔧', '📚'],
+      volumeIcons: ['folder', 'film', 'document', 'music', 'photograph', 'puzzle', 'briefcase', 'cube', 'wrench', 'book-open'],
 
       // 应用列表
       appList: [
-        { name: '文件管理', icon: '📁', keywords: ['文件', '文件管理', 'file', 'files'], action: 'openFilesWindow', adminOnly: false },
-        { name: '系统信息', icon: '📊', keywords: ['系统', '系统信息', 'system'], action: 'openSystemWindow', adminOnly: false },
-        { name: '磁盘管理', icon: '💿', keywords: ['磁盘', '硬盘', 'disk'], action: 'openDiskWindow', adminOnly: true },
-        { name: '空间池', icon: '📦', keywords: ['空间池', 'pool', '存储池'], action: 'openPoolWindow', adminOnly: true },
-        { name: '桌面背景', icon: '🖼️', keywords: ['背景', '壁纸', 'background'], action: 'openBgSettings', adminOnly: false },
-        { name: '个人设置', icon: '⚙️', keywords: ['设置', '个人', 'settings'], action: 'openPersonalSettings', adminOnly: false },
+        { name: '文件管理', icon: 'folder', keywords: ['文件', '文件管理', 'file', 'files'], action: 'openFilesWindow', adminOnly: false },
+        { name: '系统信息', icon: 'chart-bar', keywords: ['系统', '系统信息', 'system'], action: 'openSystemWindow', adminOnly: false },
+        { name: '磁盘管理', icon: 'hard-drive', keywords: ['磁盘', '硬盘', 'disk'], action: 'openDiskWindow', adminOnly: true },
+        { name: '空间池', icon: 'cube', keywords: ['空间池', 'pool', '存储池'], action: 'openPoolWindow', adminOnly: true },
+        { name: '桌面背景', icon: 'photograph', keywords: ['背景', '壁纸', 'background'], action: 'openBgSettings', adminOnly: false },
+        { name: '个人设置', icon: 'cog', keywords: ['设置', '个人', 'settings'], action: 'openPersonalSettings', adminOnly: false },
       ],
       searchSelectedIndex: 0,
     };
@@ -185,11 +194,11 @@ openMatchedApp(app) {
   } else {
     this[app.action]();
   }
-  this.showToast(`✅ 打开: ${app.name}`, 'success');
+  this.showToast(`打开: ${app.name}`, 'success');
 },
 
 async doFileSearch() {
-  this.showToast(`🔍 正在搜索文件: ${this.searchQuery}...`, 'info');
+  this.showToast(`正在搜索文件: ${this.searchQuery}...`, 'info');
   const keyword = this.searchQuery;
   this.searchBarOpen = false;
   this.searchSelectedIndex = 0;
@@ -209,7 +218,7 @@ async doFileSearch() {
       }
 
       const storageList = this.buildStorageList();
-      this.createWindow('files', `搜索结果: ${keyword}`, '🔍', {
+      this.createWindow('files', `搜索结果: ${keyword}`, 'search', {
         width: 1100,
         height: 700,
         sidebar: { storage: storageList, favorites: [], recent: [] },
@@ -229,7 +238,7 @@ async doFileSearch() {
         sortOrder: 'asc'
       });
 
-      this.showToast(`✅ 找到 ${results.length} 个文件`, 'success');
+      this.showToast(`找到 ${results.length} 个文件`, 'success');
       this.searchQuery = '';
     } else {
       this.showToast(response.data.error || '搜索失败', 'error');
@@ -238,6 +247,17 @@ async doFileSearch() {
     console.error('搜索失败:', e);
     this.showToast('搜索失败: ' + (e.response?.data?.error || e.message), 'error');
   }
+},
+
+openSearch() {
+  this.showStartMenu = false;
+  this.searchBarOpen = true;
+  this.$nextTick(() => this.$refs.searchInput?.focus());
+},
+
+closeSearch() {
+  this.searchBarOpen = false;
+  this.searchQuery = '';
 },
 
 handleSearchKeydown(e) {
@@ -261,7 +281,7 @@ handleSearchKeydown(e) {
   this.showStartMenu = false;
   delete axios.defaults.headers.common['Authorization'];
 
-  // ✅ 跳转到管理端登录页
+  // 跳转到管理端登录页
   window.close();
 },
     setDesktopBg(bg) {
@@ -296,9 +316,7 @@ handleSearchKeydown(e) {
       }
     },
 
-    // ==========================================
     // 数据加载
-    // ==========================================
     async loadData() {
       try {
         await Promise.all([
@@ -310,7 +328,7 @@ handleSearchKeydown(e) {
             this.fetchPoolEncryptionStatus(),
             this.fetchPoolStatus()
         ]);
-        // ✅ 数据加载完成后，刷新所有文件管理窗口的侧边栏
+        // 数据加载完成后，刷新所有文件管理窗口的侧边栏
         this.refreshAllFileWindowsSidebar();
       } catch (e) {
         console.error('加载数据失败:', e);
@@ -347,7 +365,7 @@ handleSearchKeydown(e) {
         if (response.data) {
             const oldStatus = JSON.stringify(this.encryptionStatus);
             this.encryptionStatus = response.data;  // 直接使用 response.data,不要 .drives
-            // ✅ 如果加密状态发生变化，刷新文件管理窗口侧边栏（影响图标显示）
+            // 如果加密状态发生变化，刷新文件管理窗口侧边栏（影响图标显示）
             if (oldStatus !== JSON.stringify(this.encryptionStatus)) {
               this.refreshAllFileWindowsSidebar();
             }
@@ -362,7 +380,7 @@ handleSearchKeydown(e) {
         const res = await axios.get('/api/drives');
         const oldDrives = JSON.stringify(this.availableDrives);
         this.availableDrives = res.data;
-        // ✅ 如果驱动器列表发生变化，刷新文件管理窗口侧边栏
+        // 如果驱动器列表发生变化，刷新文件管理窗口侧边栏
         if (oldDrives !== JSON.stringify(this.availableDrives)) {
           this.refreshAllFileWindowsSidebar();
         }
@@ -385,7 +403,7 @@ handleSearchKeydown(e) {
             win.currentDrive = newStorageList[0].path;
             win.currentPath = newStorageList[0].path === 'ec_volume' ? 'ec_volume' : '/';
             this.loadFiles(win);
-            this.showToast('⚠️ 当前磁盘已移除，已切换到其他存储', 'warning');
+            this.showToast('当前磁盘已移除，已切换到其他存储', 'warning');
           }
         }
       });
@@ -401,7 +419,7 @@ handleSearchKeydown(e) {
         if (response.data) {
             const oldStatus = JSON.stringify(this.ecStatus);
             this.ecStatus = response.data;
-            // ✅ 如果EC状态发生变化，刷新文件管理窗口侧边栏
+            // 如果EC状态发生变化，刷新文件管理窗口侧边栏
             if (oldStatus !== JSON.stringify(this.ecStatus)) {
               this.refreshAllFileWindowsSidebar();
             }
@@ -497,9 +515,7 @@ createWindow(type, title, icon, data = {}) {
       document.addEventListener('mouseup', onUp);
     },
 
-    // ==========================================
     // 文件管理器
-    // ==========================================
 
     openFilesWindow(initialPath = null) {
       const storageList = this.buildStorageList();
@@ -526,7 +542,7 @@ createWindow(type, title, icon, data = {}) {
     currentPath = '/';
   }
 }
-      const window = this.createWindow('files', '文件管理', '📁', {
+      const window = this.createWindow('files', '文件管理', 'folder', {
         width: 1100,
         height: 700,
         sidebar: {
@@ -562,25 +578,18 @@ searchResults: [],
    buildStorageList() {
   const storage = [];
 
-  console.log('[DEBUG] ecStatus:', this.ecStatus);
-  console.log('[DEBUG] is_configured:', this.ecStatus.is_configured);
-  console.log('[DEBUG] config_disks:', this.ecStatus.config_disks);
-  console.log('[DEBUG] config_disks 内容:', JSON.stringify(this.ecStatus.config_disks));
 
-  // ✅ 标准化 config_disks 路径格式：统一转为大写的正斜杠格式
+  // 标准化 config_disks 路径格式：统一转为大写的正斜杠格式
   const normalizedConfigDisks = this.ecStatus.config_disks?.map(d =>
     d.toUpperCase().replace(/\\/g, '/')
   ) || [];
-  console.log('[DEBUG] 标准化后的 config_disks:', normalizedConfigDisks);
 
   // 添加物理磁盘
 this.availableDrives.forEach(drive => {
-  console.log('[DEBUG] 检查磁盘:', drive.drive);
 
-  // ✅ 跳过纠删码磁盘
+  // 跳过纠删码磁盘
   if (this.ecStatus.is_configured &&
       normalizedConfigDisks.includes(drive.drive)) {
-    console.log('[DEBUG] ✅ 跳过纠删码磁盘:', drive.drive);
     return;
   }
 
@@ -591,7 +600,6 @@ if (this.poolStatus.is_configured && this.poolStatus.disks) {
 );
   const normalizedDrive = drive.drive.toUpperCase().replace(/\\/g, '/');
   if (normalizedPoolDisks.includes(normalizedDrive)) {
-    console.log('[DEBUG] ✅ 跳过空间池磁盘:', drive.drive);
     return;
   }
 }
@@ -601,9 +609,9 @@ if (this.poolStatus.is_configured && this.poolStatus.disks) {
     const driveLabel = drive.drive.replace(':/', '');
     const encStatus = this.encryptionStatus.find(s => s.drive === drive.drive);
 
-    let icon = '💾';
+    let icon = 'hard-drive';
     if (encStatus?.is_configured) {
-        icon = encStatus.is_unlocked ? '🔓' : '🔒';
+        icon = encStatus.is_unlocked ? 'lock-open' : 'lock';
     }
 
     storage.push({
@@ -621,7 +629,7 @@ if (this.poolStatus.is_configured) {
   if (volumes.length > 0) {
     volumes.forEach(([volName, volConfig]) => {
       storage.push({
-        icon: volConfig.icon || '📦',
+        icon: volConfig.icon || 'cube',
         label: volConfig.display_name,
         path: `pool://${volName}`,
         type: 'pool_volume',
@@ -632,7 +640,7 @@ if (this.poolStatus.is_configured) {
   } else {
     // 有空间池但没有逻辑卷时显示提示
     storage.push({
-      icon: '🗄️',
+      icon: 'archive',
       label: '存储池（暂无逻辑卷）',
       path: 'pool_empty',
       type: 'pool_empty',
@@ -643,7 +651,7 @@ if (this.poolStatus.is_configured) {
   // 添加 EC 卷
   if (this.ecStatus.is_configured) {
     storage.unshift({
-      icon: '🛡️',
+      icon: 'shield',
       label: '纠删码卷',
       path: 'ec_volume',
       type: 'ec',
@@ -651,21 +659,19 @@ if (this.poolStatus.is_configured) {
     });
   }
 
-  console.log('[DEBUG] 最终存储列表:', storage);
   return storage;
 },
 
 
 // 打开个人设置
 openPersonalSettings() {
-  const window = this.createWindow('settings', '个人设置', '⚙️', {
+  const window = this.createWindow('settings', '个人设置', 'cog', {
     width: 600,
     height: 500,
     currentTab: 'profile' // profile, password
   });
   this.showStartMenu = false;
 },
-
 
 
     async loadFiles(window) {
@@ -730,13 +736,13 @@ if (window.currentDrive === 'pool_empty' || window.currentDrive === 'none') {
     const errorMsg = errorData.error || '未知错误';
     const errorType = errorData.error_type;
 
-    // ✅ 根据错误类型做不同处理
+    // 根据错误类型做不同处理
     if (errorType === 'disk_locked' || errorType === 'pool_locked') {
       window.isLocked = true;
       window.files = [];
       const lockTarget = errorData.drive || errorData.volume || '存储';
 
-      this.showToast(`🔒 ${errorMsg}`, 'warning');
+      this.showToast(`${errorMsg}`, 'warning');
 
       // 自动弹出解锁对话框
       setTimeout(async () => {
@@ -754,11 +760,11 @@ if (window.currentDrive === 'pool_empty' || window.currentDrive === 'none') {
                   res = await axios.post('/api/pool/unlock', { type: 'pool', name: 'main', password });
                 }
                 if (res.data.success) {
-                  this.showToast('✅ 解锁成功', 'success');
+                  this.showToast('解锁成功', 'success');
                   await this.fetchPoolEncryptionStatus();
                   this.loadFiles(window);
                 } else {
-                  this.showToast('❌ 密码错误', 'error');
+                  this.showToast('密码错误', 'error');
                 }
               } catch (e) {
                 this.showToast('解锁失败: ' + (e.response?.data?.error || e.message), 'error');
@@ -771,11 +777,11 @@ if (window.currentDrive === 'pool_empty' || window.currentDrive === 'none') {
         }
       }, 100);
     } else {
-      this.showToast(`❌ 加载失败: ${errorMsg}`, 'error');
+      this.showToast(`加载失败: ${errorMsg}`, 'error');
     }
   }
 },
-    // 2. 添加记录最近访问的方法
+    // 添加记录最近访问的方法
 async addToRecent(file, window) {
   try {
     let fullPath = file.path; // 收藏夹和最近访问接口返回的数据里有 path
@@ -1024,7 +1030,7 @@ async addToRecent(file, window) {
     try {
         if (window.currentDrive === 'favorites') {
              await axios.post('/api/favorites/remove', { path: fullPath });
-             this.showToast('🗑️ 已取消收藏', 'success');
+             this.showToast('已取消收藏', 'success');
              this.loadFiles(window); // 刷新列表
              return;
         }
@@ -1034,7 +1040,7 @@ async addToRecent(file, window) {
             name: file.name,
             is_dir: file.is_dir
         });
-        this.showToast('⭐ 已添加到收藏夹', 'success');
+        this.showToast('已添加到收藏夹', 'success');
 
     } catch (e) {
         this.showToast('操作失败: ' + e.message, 'error');
@@ -1097,7 +1103,7 @@ async addToRecent(file, window) {
 
 renameSelected(window) {
   if (window.selectedFiles.length !== 1) {
-    this.showToast('⚠️ 请选择一个文件或文件夹进行重命名', 'warning');
+    this.showToast('请选择一个文件或文件夹进行重命名', 'warning');
     return;
   }
 
@@ -1105,7 +1111,7 @@ renameSelected(window) {
   const file = window.files.find(f => f.name === fileName);
 
   if (!file) {
-    this.showToast('❌ 文件不存在', 'error');
+    this.showToast('文件不存在', 'error');
     return;
   }
 
@@ -1226,7 +1232,7 @@ async renameFile(window, file, newName) {
 
   // 检查文件名是否包含非法字符
   if (/[<>:"/\\|?*]/.test(newName)) {
-    this.showToast('❌ 文件名包含非法字符', 'error');
+    this.showToast('文件名包含非法字符', 'error');
     this.closeContextMenu();
     return;
   }
@@ -1242,18 +1248,18 @@ async renameFile(window, file, newName) {
     });
 
     if (response.data.success) {
-      this.showToast(`✅ 重命名成功: ${oldName} → ${newName}`, 'success');
+      this.showToast(`重命名成功: ${oldName} → ${newName}`, 'success');
       // 刷新文件列表
       this.loadFiles(window);
       // 清除选中状态
       window.selectedFiles = [];
     } else {
-      this.showToast(`❌ 重命名失败: ${response.data.error}`, 'error');
+      this.showToast(`重命名失败: ${response.data.error}`, 'error');
     }
   } catch (error) {
     console.error('重命名失败:', error);
     const errorMsg = error.response?.data?.error || error.message;
-    this.showToast(`❌ 重命名失败: ${errorMsg}`, 'error');
+    this.showToast(`重命名失败: ${errorMsg}`, 'error');
   }
 
   this.closeContextMenu();
@@ -1271,11 +1277,11 @@ async createNewFolder(window) {
             const path = this.buildFullPath(window, folderName);
              await axios.post('/api/mkdir', { path: path });
 
-            this.showToast('✅ 文件夹创建成功', 'success');
+            this.showToast('文件夹创建成功', 'success');
             this.loadFiles(window);
         } catch (error) {
             console.error("创建文件夹失败:", error);
-            this.showToast('❌ 创建失败: ' + (error.response?.data?.error || error.message), 'error');
+            this.showToast('创建失败: ' + (error.response?.data?.error || error.message), 'error');
         }
     },
 
@@ -1307,14 +1313,14 @@ async encryptFileOrFolder(window, file) {
   // 弹出密码输入框
   const password = prompt(`请输入加密密码（用于加密${itemType}"${file.name}"）：`);
   if (!password) {
-    this.showToast('❌ 未输入密码，操作已取消', 'info');
+    this.showToast('未输入密码，操作已取消', 'info');
     return;
   }
 
   // 确认密码
   const confirmPassword = prompt('请再次输入密码以确认：');
   if (password !== confirmPassword) {
-    this.showToast('❌ 两次输入的密码不一致', 'error');
+    this.showToast('两次输入的密码不一致', 'error');
     return;
   }
 
@@ -1323,7 +1329,7 @@ async encryptFileOrFolder(window, file) {
   try {
     const fullPath = this.buildFullPath(window, file.name);
 
-    this.showToast(`🔄 正在加密${itemType}...`, 'info');
+    this.showToast(`正在加密${itemType}...`, 'info');
 
     const response = await axios.post('/api/file/encrypt', {
       file_path: fullPath,
@@ -1332,7 +1338,7 @@ async encryptFileOrFolder(window, file) {
     });
 
     if (response.data.success) {
-      this.showToast(`✅ ${response.data.message}`, 'success');
+      this.showToast(`${response.data.message}`, 'success');
 
       // 显示详细结果（如果是文件夹）
       if (file.is_dir && response.data.details) {
@@ -1345,12 +1351,12 @@ async encryptFileOrFolder(window, file) {
       // 刷新文件列表
       await this.loadFiles(window);
     } else {
-      this.showToast('❌ 加密失败', 'error');
+      this.showToast('加密失败', 'error');
     }
   } catch (error) {
     console.error('加密失败:', error);
     const errorMsg = error.response?.data?.error || error.message;
-    this.showToast(`❌ 加密失败: ${errorMsg}`, 'error');
+    this.showToast(`加密失败: ${errorMsg}`, 'error');
   }
 },
 
@@ -1360,7 +1366,7 @@ async decryptFileOrFolder(window, file) {
   // 弹出密码输入框
   const password = prompt(`请输入解密密码（用于解密${itemType}"${file.name}"）：`);
   if (!password) {
-    this.showToast('❌ 未输入密码，操作已取消', 'info');
+    this.showToast('未输入密码，操作已取消', 'info');
     return;
   }
 
@@ -1369,7 +1375,7 @@ async decryptFileOrFolder(window, file) {
   try {
     const fullPath = this.buildFullPath(window, file.name);
 
-    this.showToast(`🔄 正在解密${itemType}...`, 'info');
+    this.showToast(`正在解密${itemType}...`, 'info');
 
     const response = await axios.post('/api/file/decrypt', {
       file_path: fullPath,
@@ -1378,26 +1384,26 @@ async decryptFileOrFolder(window, file) {
     });
 
     if (response.data.success) {
-      this.showToast(`✅ ${response.data.message}`, 'success');
+      this.showToast(`${response.data.message}`, 'success');
 
       // 显示详细结果（如果是文件夹）
       if (file.is_dir && response.data.details) {
         const details = response.data.details;
         if (details.failed > 0) {
           console.warn('部分文件解密失败:', details.errors);
-          this.showToast(`⚠️ 部分文件解密失败，请查看控制台`, 'warning');
+          this.showToast(`部分文件解密失败，请查看控制台`, 'warning');
         }
       }
 
       // 刷新文件列表
       await this.loadFiles(window);
     } else {
-      this.showToast('❌ 解密失败', 'error');
+      this.showToast('解密失败', 'error');
     }
   } catch (error) {
     console.error('解密失败:', error);
     const errorMsg = error.response?.data?.error || error.message;
-    this.showToast(`❌ 解密失败: ${errorMsg}`, 'error');
+    this.showToast(`解密失败: ${errorMsg}`, 'error');
   }
 },
 
@@ -1446,13 +1452,13 @@ if (uploadPath.startsWith('pool://')) {
           });
           const data = await res.json();
           if (data.success) {
-            this.uploadStatus = `✅ ${file.name} 上传成功`;
+            this.uploadStatus = `${file.name} 上传成功`;
             this.loadFiles(window);
           } else {
-            this.uploadStatus = `❌ ${file.name} 上传失败:${data.error}`;
+            this.uploadStatus = `${file.name} 上传失败:${data.error}`;
           }
         } catch (err) {
-          this.uploadStatus = `❌ ${file.name} 上传异常:${err.message}`;
+          this.uploadStatus = `${file.name} 上传异常:${err.message}`;
         }
       }
 
@@ -1463,37 +1469,35 @@ if (uploadPath.startsWith('pool://')) {
       }, 1200);
     },
 
-    handleDrop(event) {
-      this.dragOver = false;
-      const files = Array.from(event.dataTransfer.files);
-      if (files.length) {
-        this.uploadFiles = files;
-        this.uploadDraggedFiles();
-      }
-    },
+   handleDrop(event) {
+  this.dragOver = false;
+  const files = Array.from(event.dataTransfer.files);
+  if (files.length) {
+    this.uploadFiles = files;
+    // 不再自动上传，等用户点击"开始上传"按钮
+  }
+},
 
-    handleFileInputChange(event) {
-      const files = Array.from(event.target.files);
-      if (files.length) {
-        this.uploadFiles = files;
-        this.uploadDraggedFiles();
-      }
-    },
-
-
+   handleFileInputChange(event) {
+  const files = Array.from(event.target.files);
+  if (files.length) {
+    this.uploadFiles = files;
+    // 不再自动上传，等用户点击"开始上传"按钮
+  }
+},
 
 
 showFileContextMenu(event, file, win) {
     event.preventDefault();
 
-    // 1. 获取扩展名
+    // 获取扩展名
     const ext = file.name.split('.').pop().toLowerCase();
     const isEncrypted = file.name.endsWith('.encrypted');
 
-    // 2. 定义基础菜单项
+    // 定义基础菜单项
     const menuItems = [
         {
-            icon: file.is_dir ? '📂' : '👁️',
+            icon: file.is_dir ? 'folder-open' : 'eye',
             label: file.is_dir ? '打开' : '预览',
             action: () => {
                 if (file.is_dir) {
@@ -1508,7 +1512,7 @@ showFileContextMenu(event, file, win) {
             disabled: !this.canRead || isEncrypted
         },
         {
-            icon: '📥',
+            icon: 'download',
             label: '下载',
             action: () => {
                 this.downloadFile(win, file);
@@ -1517,7 +1521,7 @@ showFileContextMenu(event, file, win) {
             disabled: !this.canRead || file.is_dir || isEncrypted
         },
         {
-            icon: '🔗',
+            icon: 'link',
             label: '分享',
             action: () => {
                 this.shareFile(win, file);
@@ -1526,7 +1530,7 @@ showFileContextMenu(event, file, win) {
             disabled: !this.canRead || file.is_dir || isEncrypted
         },
         {
-            icon: '⭐',
+            icon: 'star',
             // 如果当前是在收藏夹视图，显示"取消收藏"，否则显示"收藏"
             label: win.currentDrive === 'favorites' ? '取消收藏' : '收藏',
             action: () => {
@@ -1537,11 +1541,11 @@ showFileContextMenu(event, file, win) {
         }
     ];
 
-    // ✅ 文档编辑/预览入口 (Excel + Word + PPT)
-    // ✅ 新格式 - 支持协作编辑
+    // 文档编辑/预览入口 (Excel + Word + PPT)
+    // 新格式 - 支持协作编辑
 if (['xlsx', 'docx'].includes(ext)) {
     menuItems.push({
-        icon: ext === 'xlsx' ? '📊' : '📄',
+        icon: ext === 'xlsx' ? 'table' : 'document-text',
         label: ext === 'xlsx' ? '表格编辑' : '文档编辑',
         action: () => {
             this.openUniverEditor(file, win);
@@ -1552,12 +1556,11 @@ if (['xlsx', 'docx'].includes(ext)) {
 }
 
 
-
-    // 3. 通用文件操作
+    // 通用文件操作
     menuItems.push(
         { separator: true },
         {
-            icon: '✂️',
+            icon: 'scissors',
             label: '剪切',
             action: () => {
                 this.cutFile(win, file);
@@ -1566,7 +1569,7 @@ if (['xlsx', 'docx'].includes(ext)) {
             disabled: !this.canWrite
         },
         {
-            icon: '📋',
+            icon: 'duplicate',
             label: '复制',
             action: () => {
                 this.copyFile(win, file);
@@ -1576,7 +1579,7 @@ if (['xlsx', 'docx'].includes(ext)) {
         },
         { separator: true },
         {
-            icon: '✏️',
+            icon: 'pencil',
             label: '重命名',
             action: () => {
                 this.renameFile(win, file);
@@ -1585,7 +1588,7 @@ if (['xlsx', 'docx'].includes(ext)) {
             disabled: !this.canWrite
         },
         {
-            icon: '🗑️',
+            icon: 'trash',
             label: '删除',
             action: () => {
                 this.deleteFile(win, file);
@@ -1594,7 +1597,7 @@ if (['xlsx', 'docx'].includes(ext)) {
         },
         { separator: true },
         {
-            icon: isEncrypted ? '🔓' : '🔒',
+            icon: isEncrypted ? 'lock-open' : 'lock',
             label: isEncrypted ? '解密文件' : '加密文件',
             action: () => {
                 if (isEncrypted) {
@@ -1608,7 +1611,7 @@ if (['xlsx', 'docx'].includes(ext)) {
         }
     );
 
-    // 4. 计算显示位置
+    // 计算显示位置
     const menuWidth = 200;
     let menuHeight = 16;
     menuItems.forEach(item => {
@@ -1640,17 +1643,17 @@ if (['xlsx', 'docx'].includes(ext)) {
         x: event.clientX,
         y: event.clientY,
         items: [
-          { icon: '📁', label: '新建文件夹', action: () => this.createNewFolder(window) },
-          { icon: '📤', label: '上传文件', action: () => this.openUploadDialog(window) },
+          { icon: 'folder', label: '新建文件夹', action: () => this.createNewFolder(window) },
+          { icon: 'upload', label: '上传文件', action: () => this.openUploadDialog(window) },
           { separator: true },
           {
-            icon: '📋',
+            icon: 'paste',
             label: '粘贴',
             action: () => this.pasteFiles(window),
             disabled: !window.clipboard.items.length
           },
           { separator: true },
-          { icon: '🔄', label: '刷新', action: () => this.refreshFiles(window) }
+          { icon: 'refresh', label: '刷新', action: () => this.refreshFiles(window) }
         ]
       };
     },
@@ -1667,9 +1670,9 @@ if (['xlsx', 'docx'].includes(ext)) {
         x: event.clientX,
         y: event.clientY,
         items: [
-          { icon: '📁', label: '打开文件管理', action: () => this.openFilesWindow() },
+          { icon: 'folder', label: '打开文件管理', action: () => this.openFilesWindow() },
           { separator: true },
-          { icon: '🔄', label: '刷新桌面', action: () => this.loadData() }
+          { icon: 'refresh', label: '刷新桌面', action: () => this.loadData() }
         ]
       };
     },
@@ -1680,9 +1683,9 @@ if (['xlsx', 'docx'].includes(ext)) {
         x: event.clientX,
         y: event.clientY,
         items: [
-          { icon: '📂', label: '打开', action: () => this.openFilesWindow() },
+          { icon: 'folder-open', label: '打开', action: () => this.openFilesWindow() },
           { separator: true },
-          { icon: '🔄', label: '刷新', action: () => this.loadData() }
+          { icon: 'refresh', label: '刷新', action: () => this.loadData() }
         ]
       };
     },
@@ -1693,7 +1696,7 @@ if (['xlsx', 'docx'].includes(ext)) {
         x: event.clientX,
         y: event.clientY,
         items: [
-          { icon: '📂', label: '打开', action: () => this.openFilesWindow(drive.drive) }
+          { icon: 'folder-open', label: '打开', action: () => this.openFilesWindow(drive.drive) }
         ]
       };
     },
@@ -1704,9 +1707,9 @@ if (['xlsx', 'docx'].includes(ext)) {
         x: event.clientX,
         y: event.clientY,
         items: [
-          { icon: '📂', label: '打开', action: () => this.openFilesWindow('ec_volume') },
+          { icon: 'folder-open', label: '打开', action: () => this.openFilesWindow('ec_volume') },
           { separator: true },
-          { icon: '⚙️', label: '配置', action: () => this.openECConfig() }
+          { icon: 'cog', label: '配置', action: () => this.openECConfig() }
         ]
       };
     },
@@ -1737,11 +1740,11 @@ if (['xlsx', 'docx'].includes(ext)) {
 
     async pasteFiles(window) {
       if (!window.clipboard.items.length) {
-        this.showToast('ℹ️ 剪贴板为空', 'info');
+        this.showToast('剪贴板为空', 'info');
         return;
       }
       if (!this.canWrite) {
-          this.showToast('❌ 权限不足，无法粘贴', 'error');
+          this.showToast('权限不足，无法粘贴', 'error');
           return;
       }
 
@@ -1749,9 +1752,9 @@ if (['xlsx', 'docx'].includes(ext)) {
       const targetDrive = window.currentDrive;
       const targetPath = window.currentPath;
 
-      // 1. 检查是否在同一目录进行无意义操作
+      // 检查是否在同一目录进行无意义操作
       if (mode === 'cut' && sourceDrive === targetDrive && sourcePath === targetPath) {
-        this.showToast('ℹ️ 源目录和目标目录相同', 'info');
+        this.showToast('源目录和目标目录相同', 'info');
         window.clipboard = { mode: null, items: [], sourceDrive: null, sourcePath: null };
         this.closeContextMenu();
         return;
@@ -1759,12 +1762,12 @@ if (['xlsx', 'docx'].includes(ext)) {
 
       // 检查复制到同目录
       if (mode === 'copy' && sourceDrive === targetDrive && sourcePath === targetPath) {
-        this.showToast('ℹ️ 暂不支持在同一位置粘贴副本', 'info');
+        this.showToast('暂不支持在同一位置粘贴副本', 'info');
         // (未来可以实现 "file (copy).txt")
         return;
       }
 
-      this.showToast(`🚀 正在 ${mode === 'cut' ? '移动' : '复制'} ${items.length} 个项目...`, 'info');
+      this.showToast(`正在 ${mode === 'cut' ? '移动' : '复制'} ${items.length} 个项目...`, 'info');
 
       let successCount = 0;
       let failCount = 0;
@@ -1772,7 +1775,7 @@ if (['xlsx', 'docx'].includes(ext)) {
 
       for (const itemName of items) {
   try {
-    // 2. 构建源路径
+    // 构建源路径
     let sourceFullPath;
     if (sourceDrive === 'ec_volume') {
       const path = sourcePath.replace(/^ec_volume\/?/, '').replace(/\/$/, '');
@@ -1785,7 +1788,7 @@ if (['xlsx', 'docx'].includes(ext)) {
       sourceFullPath = cleanPath ? `${sourceDrive}${cleanPath}/${itemName}` : `${sourceDrive}${itemName}`;
     }
 
-    // 3. 构建目标路径
+    // 构建目标路径
     let targetFullPath;
     if (targetDrive === 'ec_volume') {
       const path = targetPath.replace(/^ec_volume\/?/, '').replace(/\/$/, '');
@@ -1799,7 +1802,7 @@ if (['xlsx', 'docx'].includes(ext)) {
     }
 
 
-          // 5. 选择API
+          // 选择API
           const apiUrl = mode === 'cut' ? '/api/move' : '/api/copy';
 
          const response = await axios.post(apiUrl, {
@@ -1818,21 +1821,21 @@ if (['xlsx', 'docx'].includes(ext)) {
         }
       }
 
-      // 6. 报告结果
+      // 报告结果
       if (failCount > 0) {
-        this.showToast(`⚠️ 操作完成: 成功 ${successCount}, 失败 ${failCount}`, 'warning');
+        this.showToast(`操作完成: 成功 ${successCount}, 失败 ${failCount}`, 'warning');
         console.error("粘贴失败详情:", failedItems);
       } else {
-        this.showToast(`✅ 操作成功: ${successCount} 个项目已${mode === 'cut' ? '移动' : '复制'}`, 'success');
+        this.showToast(`操作成功: ${successCount} 个项目已${mode === 'cut' ? '移动' : '复制'}`, 'success');
       }
 
-      // 7. 清理剪贴板
+      // 清理剪贴板
       window.clipboard = { mode: null, items: [], sourceDrive: null, sourcePath: null };
 
-      // 8. 刷新当前窗口
+      // 刷新当前窗口
       this.loadFiles(window);
 
-      // 9. 如果是移动，并且源窗口还开着，也刷新源窗口
+      // 如果是移动，并且源窗口还开着，也刷新源窗口
       if (mode === 'cut' && sourceDrive) {
         const sourceWindow = this.windows.find(w => w.type === 'files' && w.currentDrive === sourceDrive && w.currentPath === sourcePath);
         if (sourceWindow && sourceWindow.id !== window.id) {
@@ -1842,7 +1845,6 @@ if (['xlsx', 'docx'].includes(ext)) {
 
       this.closeContextMenu();
     },
-
 
 
     async deleteFile(window, file) {
@@ -1865,14 +1867,14 @@ if (['xlsx', 'docx'].includes(ext)) {
         });
 
         if (response.data.success) {
-          this.showToast('✅ 删除成功', 'success');
+          this.showToast('删除成功', 'success');
           this.loadFiles(window);
         } else {
-          this.showToast('❌ 删除失败: ' + (response.data.error || '未知错误'), 'error');
+          this.showToast('删除失败: ' + (response.data.error || '未知错误'), 'error');
         }
       } catch (error) {
         console.error("删除文件时出错:", error);
-        this.showToast('❌ 删除失败: ' + (error.response?.data?.error || error.message), 'error');
+        this.showToast('删除失败: ' + (error.response?.data?.error || error.message), 'error');
       }
 
       this.closeContextMenu();
@@ -1906,7 +1908,6 @@ if (['xlsx', 'docx'].includes(ext)) {
          this.isPdf(file) || this.isText(file) || this.isOffice(file);
 },
 
-    // 文件: static/desktop.app.js
 
 async previewFile(window, file, overridePath = null) {
   if (file.is_dir) {
@@ -1928,7 +1929,7 @@ async previewFile(window, file, overridePath = null) {
   else if (this.isPdf(file)) previewType = 'pdf';
   else if (this.isText(file)) previewType = 'text';
 
-  const previewWindow = this.createWindow('preview', `预览: ${file.name}`, '👁️', {
+  const previewWindow = this.createWindow('preview', `预览: ${file.name}`, 'eye', {
     width: 900,
     height: 700,
     fileType: previewType,
@@ -1994,7 +1995,7 @@ createPdfPreviewSession: async function(filePath, token) {
       throw new Error(response.data.error || '创建预览会话失败');
     }
   } catch (error) {
-    console.error('❌ 创建PDF预览会话失败:', error);
+    console.error('创建PDF预览会话失败:', error);
     const errorMsg = error.response?.data?.error || error.message;
     if (error.response?.status === 401) {
       throw new Error('登录已过期,请重新登录');
@@ -2044,7 +2045,7 @@ if (!shareUrl) {
 }
 
       // 创建分享结果窗口
-      const shareWindow = this.createWindow('share-result', '分享链接', '🔗', {
+      const shareWindow = this.createWindow('share-result', '分享链接', 'link', {
         width: 600,
         height: 400,
         shareUrl: shareUrl,
@@ -2054,7 +2055,6 @@ if (!shareUrl) {
 
       // 复制到剪贴板
       navigator.clipboard.writeText(shareUrl).then(() => {
-        console.log('分享链接已复制到剪贴板');
       }).catch(err => {
         console.error('复制失败:', err);
       });
@@ -2116,11 +2116,11 @@ async performHealthCheck(window) {
         const corrupted = response.data.corrupted_files;
 
         this.showToast(
-            `✅ 检查完成: 总文件 ${total}，健康 ${healthy}，风险 ${atRisk}，损坏 ${corrupted}`,
+            `检查完成: 总文件 ${total}，健康 ${healthy}，风险 ${atRisk}，损坏 ${corrupted}`,
             atRisk > 0 || corrupted > 0 ? 'warning' : 'success'
         );
     } catch (error) {
-        this.showToast(`❌ 健康检查失败: ${error.response?.data?.error || error.message}`, 'error');
+        this.showToast(`健康检查失败: ${error.response?.data?.error || error.message}`, 'error');
     }
 },
 
@@ -2131,7 +2131,7 @@ async batchRecover(window) {
     }
 
     try {
-        this.showToast('🚀 正在批量修复文件...', 'info');
+        this.showToast('正在批量修复文件...', 'info');
 
         const response = await axios.post('/api/ec_batch_recover', {
             auto_rebuild: true
@@ -2140,7 +2140,7 @@ async batchRecover(window) {
         const report = response.data.report;
 
         this.showToast(
-            `✅ 修复完成: 成功 ${report.successfully_recovered}，失败 ${report.failed_recoveries.length}`,
+            `修复完成: 成功 ${report.successfully_recovered}，失败 ${report.failed_recoveries.length}`,
             'success'
         );
 
@@ -2159,7 +2159,7 @@ async batchRecover(window) {
             if (emptyDisks.length > 0) {
                 const diskInfo = emptyDisks[0];
                 const confirmMsg =
-                    `🟡 检测到新硬盘：\n\n` +
+                    `检测到新硬盘：\n\n` +
                     `盘符: ${diskInfo.disk}\n` +
                     `原因: ${diskInfo.reason}\n\n` +
                     `这可能是替换故障硬盘后插入的新硬盘。\n\n` +
@@ -2175,7 +2175,7 @@ async batchRecover(window) {
             if (replacedDisks.length > 0) {
                 const diskInfo = replacedDisks[0];
                 const confirmMsg =
-                    `🟡 检测到磁盘已更换：\n\n` +
+                    `检测到磁盘已更换：\n\n` +
                     `盘符: ${diskInfo.disk}\n` +
                     `原序列号: ${diskInfo.original_serial}\n` +
                     `新序列号: ${diskInfo.current_serial}\n\n` +
@@ -2189,7 +2189,7 @@ async batchRecover(window) {
 
             // 情况3：磁盘离线
             if (offlineDisks.length > 0) {
-                let message = `🔴 以下磁盘离线：\n\n${offlineDisks.join(', ')}\n\n`;
+                let message = `以下磁盘离线：\n\n${offlineDisks.join(', ')}\n\n`;
                 message += '请插入新硬盘后重试。';
 
                 if (confirm(message)) {
@@ -2198,7 +2198,7 @@ async batchRecover(window) {
                 return;
             }
         } else {
-            this.showToast(`❌ 批量修复失败: ${errData?.error || error.message}`, 'error');
+            this.showToast(`批量修复失败: ${errData?.error || error.message}`, 'error');
         }
     }
 },
@@ -2238,13 +2238,13 @@ openDiskRecoveryDialog(problemDisks = []) {
         .map(d => d.drive);
 
     if (availableNewDisks.length === 0) {
-        alert('❌ 没有可用的新磁盘！\n\n请先插入新硬盘，然后重试。');
+        alert('没有可用的新磁盘！\n\n请先插入新硬盘，然后重试。');
         return;
     }
 
     const diskOptions = availableNewDisks.map((d, i) => `${i + 1}. ${d}`).join('\n');
     const choice = prompt(
-        `🔧 磁盘恢复\n\n` +
+        `磁盘恢复\n\n` +
         `故障磁盘: ${lostDisk}\n\n` +
         `请选择新磁盘来替换（输入序号）:\n${diskOptions}`
     );
@@ -2268,7 +2268,7 @@ async recoverDisk(lostDisk, newDisk) {
     }
 
     try {
-        this.showToast('🔄 正在恢复磁盘数据...', 'info');
+        this.showToast('正在恢复磁盘数据...', 'info');
 
         const response = await axios.post('/api/ec_recover', {
             lost_disk: lostDisk,
@@ -2277,17 +2277,17 @@ async recoverDisk(lostDisk, newDisk) {
 
         if (response.data.success) {
             const msg = response.data.message || `磁盘恢复成功！已将数据迁移到 ${newDisk}`;
-            this.showToast(`✅ ${msg}`, 'success');
+            this.showToast(`${msg}`, 'success');
 
             // 刷新数据
             await this.loadData();
             await this.fetchEcStatus();
         } else {
-            this.showToast(`❌ 恢复失败: ${response.data.error}`, 'error');
+            this.showToast(`恢复失败: ${response.data.error}`, 'error');
         }
     } catch (error) {
         const errMsg = error.response?.data?.error || error.message;
-        this.showToast(`❌ 磁盘恢复失败: ${errMsg}`, 'error');
+        this.showToast(`磁盘恢复失败: ${errMsg}`, 'error');
         console.error('磁盘恢复错误:', error.response?.data || error);
     }
 },
@@ -2296,22 +2296,22 @@ async recoverDisk(lostDisk, newDisk) {
       // 在已更换的磁盘上重建数据
 async rebuildOnReplacedDisk(disk) {
     try {
-        this.showToast('🔄 正在重建数据到新硬盘...', 'info');
+        this.showToast('正在重建数据到新硬盘...', 'info');
 
         const response = await axios.post('/api/ec_rebuild_replaced', {
             disk: disk
         });
 
         if (response.data.success) {
-            this.showToast(`✅ ${response.data.message || '数据重建成功！'}`, 'success');
+            this.showToast(`${response.data.message || '数据重建成功！'}`, 'success');
             await this.loadData();
             await this.fetchEcStatus();
         } else {
-            this.showToast(`❌ 重建失败: ${response.data.error}`, 'error');
+            this.showToast(`重建失败: ${response.data.error}`, 'error');
         }
     } catch (error) {
         const errMsg = error.response?.data?.error || error.message;
-        this.showToast(`❌ 重建失败: ${errMsg}`, 'error');
+        this.showToast(`重建失败: ${errMsg}`, 'error');
     }
 },
    async unlockDisk(drive, inFileManagerWindow = null) {
@@ -2320,10 +2320,10 @@ async rebuildOnReplacedDisk(disk) {
 
     try {
         await axios.post('/api/encryption/unlock', { drive, password });
-        this.showToast(`✅ 磁盘 ${drive} 解锁成功`, 'success');
+        this.showToast(`磁盘 ${drive} 解锁成功`, 'success');
         await this.fetchEncryptionStatus();
 
-        // ✅ 刷新所有文件管理器窗口
+        // 刷新所有文件管理器窗口
         this.windows.forEach(w => {
             if (w.type === 'files') {
                 // 更新侧边栏存储列表
@@ -2337,14 +2337,13 @@ async rebuildOnReplacedDisk(disk) {
             }
         });
     } catch (error) {
-        this.showToast(`❌ 解锁失败: ${error.response?.data?.error || error.message}`, 'error');
+        this.showToast(`解锁失败: ${error.response?.data?.error || error.message}`, 'error');
     }
 },
 
 
-
 async decryptDiskPermanently(drive) {
-    if (!confirm(`⚠️ 警告：永久解密磁盘\n\n您确定要永久解密磁盘 [${drive}] 吗？\n此操作会将所有文件还原为明文，且不可逆。`)) {
+    if (!confirm(`警告：永久解密磁盘\n\n您确定要永久解密磁盘 [${drive}] 吗？\n此操作会将所有文件还原为明文，且不可逆。`)) {
         return;
     }
 
@@ -2355,7 +2354,7 @@ async decryptDiskPermanently(drive) {
     }
 
     try {
-        this.showToast(`🚀 已开始在后台解密磁盘 [${drive}]...`, 'info');
+        this.showToast(`已开始在后台解密磁盘 [${drive}]...`, 'info');
         const response = await axios.post('/api/encryption/decrypt-disk', {
             drive: drive,
             password: password
@@ -2368,14 +2367,14 @@ async decryptDiskPermanently(drive) {
         }, 3000);
 
     } catch (error) {
-        this.showToast(`❌ 启动解密任务失败: ${error.response?.data?.error || error.message}`, 'error');
+        this.showToast(`启动解密任务失败: ${error.response?.data?.error || error.message}`, 'error');
     }
 },
     async lockDisk(drive) {
         if (!confirm(`确认要锁定磁盘 [${drive}] 吗？`)) return;
         try {
             await axios.post('/api/encryption/lock', { drive });
-            this.showToast(`🔒 磁盘 ${drive} 已锁定`, 'info');
+            this.showToast(`磁盘 ${drive} 已锁定`, 'info');
             await this.fetchEncryptionStatus();
             // 刷新文件管理器侧边栏
             this.windows.forEach(w => {
@@ -2384,12 +2383,12 @@ async decryptDiskPermanently(drive) {
                 }
             });
         } catch (error) {
-            this.showToast(`❌ 锁定失败: ${error.response?.data?.error || error.message}`, 'error');
+            this.showToast(`锁定失败: ${error.response?.data?.error || error.message}`, 'error');
         }
     },
 
     async openUserManagement() {
-      const win = this.createWindow('users', '用户管理', '👥', {
+      const win = this.createWindow('users', '用户管理', 'users', {
         width: 900,
         height: 650,
         users: [],
@@ -2407,21 +2406,20 @@ async decryptDiskPermanently(drive) {
 
    async loadUsers(window) {
   if (!this.user.is_admin) {
-    this.showToast('⚠️ 需要管理员权限', 'error');
+    this.showToast('需要管理员权限', 'error');
     return;
   }
 
   try {
-    window.loading = true;  // ✅ 开始加载
+    window.loading = true;  // 开始加载
     const response = await axios.get('/api/users');
-    window.users = response.data || [];  // ✅ 确保至少是空数组
-    console.log('[DEBUG] 用户列表加载成功:', window.users);  // 添加调试日志
+    window.users = response.data || [];  // 确保至少是空数组
   } catch (error) {
     console.error('加载用户列表失败:', error);
-    window.users = [];  // ✅ 失败时设置为空数组
-    this.showToast('❌ 加载用户列表失败: ' + (error.response?.data?.error || error.message), 'error');
+    window.users = [];  // 失败时设置为空数组
+    this.showToast('加载用户列表失败: ' + (error.response?.data?.error || error.message), 'error');
   } finally {
-    window.loading = false;  // ✅ 结束加载
+    window.loading = false;  // 结束加载
   }
 },
 
@@ -2434,10 +2432,10 @@ async decryptDiskPermanently(drive) {
         await axios.patch(`/api/users/${user.id}`, {
           is_active: !user.is_active
         });
-        this.showToast(`✅ 用户状态已更新`, 'success');
+        this.showToast(`用户状态已更新`, 'success');
         await this.loadUsers(window);
       } catch (error) {
-        this.showToast('❌ 操作失败: ' + (error.response?.data?.error || error.message), 'error');
+        this.showToast('操作失败: ' + (error.response?.data?.error || error.message), 'error');
       }
     },
 
@@ -2450,10 +2448,10 @@ async decryptDiskPermanently(drive) {
         await axios.patch(`/api/users/${user.id}`, {
           is_admin: !user.is_admin
         });
-        this.showToast(`✅ 权限已更新`, 'success');
+        this.showToast(`权限已更新`, 'success');
         await this.loadUsers(window);
       } catch (error) {
-        this.showToast('❌ 操作失败: ' + (error.response?.data?.error || error.message), 'error');
+        this.showToast('操作失败: ' + (error.response?.data?.error || error.message), 'error');
       }
     },
 
@@ -2465,7 +2463,7 @@ async decryptDiskPermanently(drive) {
 
       const confirmPassword = prompt('请再次输入新密码确认:');
       if (newPassword !== confirmPassword) {
-        this.showToast('❌ 两次输入的密码不一致', 'error');
+        this.showToast('两次输入的密码不一致', 'error');
         return;
       }
 
@@ -2474,9 +2472,9 @@ async decryptDiskPermanently(drive) {
           username: user.username,
           new_password: newPassword
         });
-        this.showToast(`✅ 用户 ${user.username} 的密码已重置`, 'success');
+        this.showToast(`用户 ${user.username} 的密码已重置`, 'success');
       } catch (error) {
-        this.showToast('❌ 重置密码失败: ' + (error.response?.data?.error || error.message), 'error');
+        this.showToast('重置密码失败: ' + (error.response?.data?.error || error.message), 'error');
       }
     },
 
@@ -2501,27 +2499,26 @@ async decryptDiskPermanently(drive) {
                 old_password: old_password,
                 new_password: new_password
             });
-            this.showToast(`✅ 磁盘 ${drive} 密码设置成功`, 'success');
+            this.showToast(`磁盘 ${drive} 密码设置成功`, 'success');
             await this.fetchEncryptionStatus();
         } catch (error) {
-            this.showToast(`❌ 设置密码失败: ${error.response?.data?.error || error.message}`, 'error');
+            this.showToast(`设置密码失败: ${error.response?.data?.error || error.message}`, 'error');
         }
     },
-    // ==========================================
     // 系统窗口
-    // ==========================================
     openSystemWindow() {
-      const win = this.createWindow('system', '系统信息', '📊', {
+      const win = this.createWindow('system', '系统信息', 'chart-bar', {
         refreshTimer: null
       });
       win.refreshTimer = setInterval(async () => {
-        await this.fetchSystemInfo();
-      }, 5000);
+    await this.fetchSystemInfo();
+    await this.fetchDiskInfo();
+}, 5000);
       this.showStartMenu = false;
     },
 
       openDiskWindow() {
-      const win = this.createWindow('disks', '磁盘管理', '💿', {
+      const win = this.createWindow('disks', '磁盘管理', 'hard-drive', {
         activeTab: 'encryption',
         width: 900,
         height: 650,
@@ -2536,13 +2533,13 @@ async decryptDiskPermanently(drive) {
       }, 3000);
       this.showStartMenu = false;
     },
-    // ==================== 空间池状态 ====================
+    // 空间池状态
 async fetchPoolStatus() {
   try {
     const res = await axios.get('/api/pool/status');
     const oldStatus = JSON.stringify(this.poolStatus);
     this.poolStatus = res.data;
-    // ✅ 如果空间池状态发生变化，刷新文件管理窗口侧边栏
+    // 如果空间池状态发生变化，刷新文件管理窗口侧边栏
     if (oldStatus !== JSON.stringify(this.poolStatus)) {
       this.refreshAllFileWindowsSidebar();
     }
@@ -2551,7 +2548,7 @@ async fetchPoolStatus() {
     this.poolStatus = { is_configured: false };
   }
 },
-// ==================== 池健康检查 ====================
+// 池健康检查
 async fetchPoolHealth() {
     try {
         const res = await axios.get('/api/pool/health');
@@ -2563,7 +2560,7 @@ async fetchPoolHealth() {
     }
 },
 
-// ==================== 获取可添加的磁盘 ====================
+// 获取可添加的磁盘
 async fetchAvailableDisksForPool() {
     try {
         const res = await axios.get('/api/pool/available-disks');
@@ -2574,7 +2571,7 @@ async fetchAvailableDisksForPool() {
     }
 },
 
-// ==================== 打开添加磁盘对话框 ====================
+// 打开添加磁盘对话框
 async openAddDiskDialog() {
     await this.fetchAvailableDisksForPool();
     this.showAddDiskDialog = true;
@@ -2584,40 +2581,40 @@ closeAddDiskDialog() {
     this.showAddDiskDialog = false;
 },
 
-// ==================== 添加磁盘到池 ====================
+// 添加磁盘到池
 async addDiskToPool(disk) {
     if (!confirm(`确定要将 ${disk} 添加到存储池吗？`)) return;
 
     try {
         const res = await axios.post('/api/pool/disk/add', { disk });
-        this.showToast(`✅ ${res.data.message}`, 'success');
+        this.showToast(`${res.data.message}`, 'success');
         this.showAddDiskDialog = false;
         await this.fetchPoolStatus();
         await this.fetchPoolHealth();
     } catch (e) {
-        this.showToast(`❌ 添加失败: ${e.response?.data?.error || e.message}`, 'error');
+        this.showToast(`添加失败: ${e.response?.data?.error || e.message}`, 'error');
     }
 },
 
-// ==================== 从池移除磁盘 ====================
+// 从池移除磁盘
 async removeDiskFromPool(disk) {
     try {
-        // 1. 先预检查
+        // 先预检查
         const checkRes = await axios.post('/api/pool/disk/remove-check', { disk });
         const check = checkRes.data;
 
-        // 2. 构建提示信息
+        // 构建提示信息
         let msg = `确定要移除磁盘 ${disk} 吗？\n\n`;
-        msg += `📁 该磁盘上有 ${check.file_count} 个文件\n`;
-        msg += `💾 共占用 ${this.formatSize(check.used_bytes)}\n\n`;
+        msg += `该磁盘上有 ${check.file_count} 个文件\n`;
+        msg += `共占用 ${this.formatSize(check.used_bytes)}\n\n`;
 
         if (check.file_count === 0) {
-            msg += `✅ 该磁盘上没有文件，可以安全移除。`;
+            msg += `该磁盘上没有文件，可以安全移除。`;
         } else if (check.can_migrate) {
-            msg += `✅ 其他磁盘剩余空间充足（${this.formatSize(check.other_free_bytes)}）\n`;
+            msg += `其他磁盘剩余空间充足（${this.formatSize(check.other_free_bytes)}）\n`;
             msg += `文件将自动迁移到其他磁盘。`;
         } else {
-            msg += `⚠️ 警告：其他磁盘空间不足！\n`;
+            msg += `警告：其他磁盘空间不足！\n`;
             msg += `需要: ${this.formatSize(check.used_bytes)}\n`;
             msg += `可用: ${this.formatSize(check.other_free_bytes)}\n`;
             msg += `缺少: ${this.formatSize(check.shortage_bytes)}\n\n`;
@@ -2626,16 +2623,16 @@ async removeDiskFromPool(disk) {
 
         if (!confirm(msg)) return;
 
-        // 3. 如果空间不足且有文件，二次确认
+        // 如果空间不足且有文件，二次确认
         let migrate = true;
         if (!check.can_migrate && check.file_count > 0) {
-            if (!confirm('⚠️ 最后确认：空间不足，继续将导致数据丢失！\n\n确定要强制移除吗？')) {
+            if (!confirm('最后确认：空间不足，继续将导致数据丢失！\n\n确定要强制移除吗？')) {
                 return;
             }
             migrate = false;  // 强制移除，不迁移
         }
 
-        // 4. 显示进度
+        // 显示进度
         this.encryptionProgress.show = true;
         this.encryptionProgress.status = 'running';
         this.encryptionProgress.title = migrate && check.file_count > 0
@@ -2643,16 +2640,16 @@ async removeDiskFromPool(disk) {
             : '正在移除磁盘...';
         this.encryptionProgress.percent = 50;
 
-        // 5. 执行移除
+        // 执行移除
         const res = await axios.post('/api/pool/disk/remove', { disk, migrate });
 
-        // 6. 显示结果
+        // 显示结果
         let resultMsg = res.data.message || `已移除磁盘 ${disk}`;
         if (res.data.migrated_count > 0) {
-            resultMsg = `✅ 已迁移 ${res.data.migrated_count} 个文件`;
+            resultMsg = `已迁移 ${res.data.migrated_count} 个文件`;
         }
         if (res.data.failed_files?.length > 0) {
-            resultMsg += `\n⚠️ ${res.data.failed_files.length} 个文件迁移失败`;
+            resultMsg += `\n${res.data.failed_files.length} 个文件迁移失败`;
         }
 
         this.encryptionProgress.status = 'complete';
@@ -2664,21 +2661,21 @@ async removeDiskFromPool(disk) {
 
     } catch (e) {
         this.encryptionProgress.status = 'error';
-        this.encryptionProgress.title = `❌ 操作失败: ${e.response?.data?.error || e.message}`;
+        this.encryptionProgress.title = `操作失败: ${e.response?.data?.error || e.message}`;
     }
 
     setTimeout(() => { this.encryptionProgress.show = false; }, 3000);
 },
 
-// ==================== 预览重新平衡 ====================
+// 预览重新平衡
 async previewRebalance() {
     try {
-        this.showToast('🔄 正在分析数据分布...', 'info');
+        this.showToast('正在分析数据分布...', 'info');
         const res = await axios.post('/api/pool/rebalance', { dry_run: true });
         this.rebalancePreview = res.data;
         this.showRebalanceDialog = true;
     } catch (e) {
-        this.showToast(`❌ 分析失败: ${e.response?.data?.error || e.message}`, 'error');
+        this.showToast(`分析失败: ${e.response?.data?.error || e.message}`, 'error');
     }
 },
 
@@ -2687,21 +2684,21 @@ closeRebalanceDialog() {
     this.rebalancePreview = null;
 },
 
-// ==================== 执行重新平衡 ====================
+// 执行重新平衡
 async executeRebalance() {
     if (!confirm('确定要执行数据重新平衡吗？\n\n这可能需要一些时间，请勿关闭页面。')) return;
 
     try {
-        this.showToast('🔄 正在重新平衡数据...', 'info');
+        this.showToast('正在重新平衡数据...', 'info');
         const res = await axios.post('/api/pool/rebalance', { dry_run: false });
 
-        this.showToast(`✅ 平衡完成！成功迁移 ${res.data.success_count || 0} 个文件`, 'success');
+        this.showToast(`平衡完成！成功迁移 ${res.data.success_count || 0} 个文件`, 'success');
         this.showRebalanceDialog = false;
         this.rebalancePreview = null;
         await this.fetchPoolStatus();
         await this.fetchPoolHealth();
     } catch (e) {
-        this.showToast(`❌ 平衡失败: ${e.response?.data?.error || e.message}`, 'error');
+        this.showToast(`平衡失败: ${e.response?.data?.error || e.message}`, 'error');
     }
 },
 
@@ -2785,10 +2782,10 @@ openSearchResult(window, file) {
     window.isSearchMode = false;
     window.searchKeyword = '';
 },
-// ==================== 打开池配置对话框 ====================
+// 打开池配置对话框
 openPoolWindow() {
   if (this.poolStatus.is_configured) {
-    const win = this.createWindow('pool-detail', '空间池管理', '📦', {
+    const win = this.createWindow('pool-detail', '空间池管理', 'cube', {
       width: 800,
       height: 600,
       refreshTimer: null
@@ -2828,7 +2825,7 @@ closePoolSetupDialog() {
   this.showPoolSetupDialog = false;
 },
 
-// ==================== 创建存储池 ====================
+// 创建存储池
 async submitPoolConfig() {
   const { name, selectedDisks } = this.poolSetupForm;
   this.poolSetupForm.error = '';
@@ -2844,35 +2841,35 @@ async submitPoolConfig() {
       disks: selectedDisks
     });
 
-    this.showToast('✅ 存储池创建成功！', 'success');
+    this.showToast('存储池创建成功！', 'success');
     this.closePoolSetupDialog();
     await this.loadData();
   } catch (error) {
     const errorMsg = error.response?.data?.error || error.message;
     this.poolSetupForm.error = errorMsg;
-    this.showToast(`❌ 创建失败: ${errorMsg}`, 'error');
+    this.showToast(`创建失败: ${errorMsg}`, 'error');
   }
 },
 
-// ==================== 删除存储池 ====================
+// 删除存储池
 
 
 async removePool() {
   if (!this.user.is_admin) {
-    this.showToast('❌ 需要管理员权限', 'error');
+    this.showToast('需要管理员权限', 'error');
     return;
   }
 
-  if (!confirm('⚠️ 警告：删除存储池\n\n此操作将：\n1. 删除存储池配置\n2. 释放所有参与的磁盘\n3. 逻辑卷数据将无法访问\n\n确定要继续吗？')) {
+  if (!confirm('警告：删除存储池\n\n此操作将：\n1. 删除存储池配置\n2. 释放所有参与的磁盘\n3. 逻辑卷数据将无法访问\n\n确定要继续吗？')) {
     return;
   }
 
   try {
-    this.showToast('🚀 正在删除存储池...', 'info');
+    this.showToast('正在删除存储池...', 'info');
 
     const response = await axios.post('/api/pool/remove', { confirm: true });
 
-    this.showToast(`✅ ${response.data.message || '存储池已删除'}`, 'success');
+    this.showToast(`${response.data.message || '存储池已删除'}`, 'success');
 
     await this.loadData();
 
@@ -2883,7 +2880,7 @@ async removePool() {
     });
 
   } catch (error) {
-    this.showToast(`❌ 删除失败: ${error.response?.data?.error || error.message}`, 'error');
+    this.showToast(`删除失败: ${error.response?.data?.error || error.message}`, 'error');
   }
 },
 
@@ -2920,7 +2917,7 @@ async encryptTarget(type, name = 'main') {
         const res = await axios.post('/api/pool/encrypt', { type, name, password });
         if (res.data.success) {
             this.encryptionProgress.status = 'complete';
-            this.encryptionProgress.title = `✅ 加密完成，共处理 ${res.data.processed} 个文件`;
+            this.encryptionProgress.title = `加密完成，共处理 ${res.data.processed} 个文件`;
             this.encryptionProgress.percent = 100;
             await this.fetchPoolEncryptionStatus();
             // 刷新所有窗口的文件列表
@@ -2930,7 +2927,7 @@ this.windows.forEach(win => this.loadFiles(win));
         }
     } catch (e) {
         this.encryptionProgress.status = 'error';
-        this.encryptionProgress.title = `❌ 加密失败: ${e.response?.data?.error || e.message}`;
+        this.encryptionProgress.title = `加密失败: ${e.response?.data?.error || e.message}`;
     }
     setTimeout(() => { this.encryptionProgress.show = false; }, 3000);
 },
@@ -2950,7 +2947,7 @@ async decryptTarget(type, name) {
         const res = await axios.post('/api/pool/decrypt', { type, name, password });
         if (res.data.success) {
             this.encryptionProgress.status = 'complete';
-            this.encryptionProgress.title = `✅ 解密完成`;
+            this.encryptionProgress.title = `解密完成`;
             this.encryptionProgress.percent = 100;
             await this.fetchPoolEncryptionStatus();
         } else {
@@ -2958,7 +2955,7 @@ async decryptTarget(type, name) {
         }
     } catch (e) {
         this.encryptionProgress.status = 'error';
-        this.encryptionProgress.title = `❌ 解密失败: ${e.response?.data?.error || e.message}`;
+        this.encryptionProgress.title = `解密失败: ${e.response?.data?.error || e.message}`;
     }
     setTimeout(() => { this.encryptionProgress.show = false; }, 3000);
 },
@@ -2972,10 +2969,10 @@ async unlockTarget(type, name) {
     try {
         const res = await axios.post('/api/pool/unlock', { type, name, password });
         if (res.data.success) {
-            alert(`✅ ${label}已解锁`);
+            alert(`${label}已解锁`);
             await this.fetchPoolEncryptionStatus();
         } else {
-            alert('❌ 密码错误');
+            alert('密码错误');
         }
     } catch (e) {
         alert('解锁失败: ' + (e.response?.data?.error || e.message));
@@ -2990,18 +2987,18 @@ async lockTarget(type, name) {
         await this.fetchPoolEncryptionStatus();
         // 刷新所有窗口的文件列表
 this.windows.forEach(win => this.loadFiles(win));
-        alert(`🔒 ${label}已锁定`);
+        alert(`${label}已锁定`);
     } catch (e) {
         alert('锁定失败');
     }
 },
 
-// ==================== 逻辑卷管理 ====================
+// 逻辑卷管理
 openVolumeDialog() {
   this.volumeForm = {
     name: '',
     display_name: '',
-    icon: '📁',
+    icon: 'folder',
     strategy: 'largest_free',
     error: ''
   };
@@ -3041,7 +3038,7 @@ async submitVolumeConfig() {
       quota: quotaBytes
     });
 
-    this.showToast('✅ 逻辑卷创建成功！', 'success');
+    this.showToast('逻辑卷创建成功！', 'success');
     this.closeVolumeDialog();
     await this.fetchPoolStatus();
 
@@ -3054,7 +3051,7 @@ async submitVolumeConfig() {
   } catch (error) {
     const errorMsg = error.response?.data?.error || error.message;
     this.volumeForm.error = errorMsg;
-    this.showToast(`❌ 创建失败: ${errorMsg}`, 'error');
+    this.showToast(`创建失败: ${errorMsg}`, 'error');
   }
 },
 
@@ -3065,7 +3062,7 @@ async deleteVolume(volumeName) {
 
   try {
     await axios.delete(`/api/pool/volume/${volumeName}?confirm=true`);
-    this.showToast('✅ 逻辑卷已删除', 'success');
+    this.showToast('逻辑卷已删除', 'success');
     await this.fetchPoolStatus();
 
     // 刷新文件管理器
@@ -3075,13 +3072,13 @@ async deleteVolume(volumeName) {
       }
     });
   } catch (error) {
-    this.showToast(`❌ 删除失败: ${error.response?.data?.error || error.message}`, 'error');
+    this.showToast(`删除失败: ${error.response?.data?.error || error.message}`, 'error');
   }
 },
 
-// ==================== 打开池详情窗口 ====================
+// 打开池详情窗口
 openPoolDetailWindow() {
-  this.createWindow('pool-detail', '空间池管理', '📦', {
+  this.createWindow('pool-detail', '空间池管理', 'cube', {
     width: 800,
     height: 600
   });
@@ -3103,10 +3100,9 @@ openPoolDetailWindow() {
         }
 
       const editorUrl = `${baseUrl}/static/univer.html?path=${encodeURIComponent(fullPath)}&name=${encodeURIComponent(file.name)}&token=${encodeURIComponent(token)}&baseUrl=${encodeURIComponent(baseUrl)}&username=${encodeURIComponent(this.user.username)}&avatar=${encodeURIComponent(this.user.avatar || '')}`;
-        console.log('[DEBUG] 打开 Univer URL:', editorUrl);
 
         // 创建一个新窗口来承载 iframe
-        const editorWindow = this.createWindow('univer-editor', `编辑: ${file.name}`, '📊', {
+        const editorWindow = this.createWindow('univer-editor', `编辑: ${file.name}`, 'chart-bar', {
             width: 1200,
             height: 800,
             url: editorUrl
@@ -3114,22 +3110,21 @@ openPoolDetailWindow() {
 
         this.showStartMenu = false;
     },
-// ==================== 重建索引 ====================
+// 重建索引
 async rebuildPoolIndex() {
   if (!confirm('确定要重建文件索引吗？\n\n这将扫描所有物理文件并重建索引数据库。')) {
     return;
   }
 
   try {
-    this.showToast('🔄 正在重建索引...', 'info');
+    this.showToast('正在重建索引...', 'info');
     const res = await axios.post('/api/pool/rebuild');
-    this.showToast(`✅ ${res.data.message}`, 'success');
+    this.showToast(`${res.data.message}`, 'success');
     await this.fetchPoolStatus();
   } catch (error) {
-    this.showToast(`❌ 重建失败: ${error.response?.data?.error || error.message}`, 'error');
+    this.showToast(`重建失败: ${error.response?.data?.error || error.message}`, 'error');
   }
 },
-
 
 
 openECConfig() {
@@ -3173,21 +3168,21 @@ async submitEcConfig() {
       m: m,
       disks: selectedDisks
     });
-    this.showToast('✅ 纠删码配置成功！', 'success');
+    this.showToast('纠删码配置成功！', 'success');
     this.closeEcSetupDialog();
     // 重新加载数据以更新桌面状态
     await this.loadData();
   } catch (error) {
     const errorMsg = error.response?.data?.error || error.message;
     this.ecSetupForm.error = `配置失败: ${errorMsg}`;
-    this.showToast(`❌ 配置失败: ${errorMsg}`, 'error');
+    this.showToast(`配置失败: ${errorMsg}`, 'error');
   }
 },
 
     // 硬盘恢复：替换丢失的硬盘
 async recoverLostDisk() {
   if (!this.ecStatus.lost_disks || this.ecStatus.lost_disks.length === 0) {
-    this.showToast('❌ 没有检测到丢失的硬盘', 'error');
+    this.showToast('没有检测到丢失的硬盘', 'error');
     return;
   }
 
@@ -3196,7 +3191,7 @@ async recoverLostDisk() {
   // 显示可用的新硬盘列表
   const availableDisks = this.ecStatus.available_new_disks || [];
   if (availableDisks.length === 0) {
-    this.showToast('❌ 没有可用的新硬盘来替换', 'error');
+    this.showToast('没有可用的新硬盘来替换', 'error');
     return;
   }
 
@@ -3209,7 +3204,7 @@ async recoverLostDisk() {
 
   const index = parseInt(selection) - 1;
   if (index < 0 || index >= availableDisks.length) {
-    this.showToast('❌ 无效的选择', 'error');
+    this.showToast('无效的选择', 'error');
     return;
   }
 
@@ -3220,19 +3215,19 @@ async recoverLostDisk() {
   }
 
   try {
-    this.showToast('🚀 正在恢复硬盘数据...', 'info');
+    this.showToast('正在恢复硬盘数据...', 'info');
 
     const response = await axios.post('/api/ec_recover', {
       lost_disk: lostDisk,
       new_disk: newDisk
     });
 
-    this.showToast(`✅ ${response.data.message}`, 'success');
+    this.showToast(`${response.data.message}`, 'success');
 
     // 刷新状态
     await this.loadData();
   } catch (error) {
-    this.showToast(`❌ 恢复失败: ${error.response?.data?.error || error.message}`, 'error');
+    this.showToast(`恢复失败: ${error.response?.data?.error || error.message}`, 'error');
   }
 },
 
@@ -3251,11 +3246,11 @@ async recoverLostDisk() {
     .then(res => {
       this.encryptionProgress.status = 'complete';
       this.encryptionProgress.percent = 100;
-      this.encryptionProgress.title = '加密完成 ✅';
+      this.encryptionProgress.title = '加密完成';
     })
     .catch(() => {
       this.encryptionProgress.status = 'error';
-      this.encryptionProgress.title = '加密失败 ❌';
+      this.encryptionProgress.title = '加密失败';
     })
     .finally(() => {
       setTimeout(() => {
@@ -3265,8 +3260,67 @@ async recoverLostDisk() {
     });
 },
 
+
+// 打开替换硬盘对话框
+openReplaceDiskDialog(lostDisk = null) {
+  // 获取可用的新硬盘（排除已在EC配置中的磁盘）
+  const configDisks = (this.ecStatus.config_disks || []).map(d => d.toUpperCase().replace(/\\/g, '/'));
+  const availableDisks = this.availableDrives.filter(d => {
+    const normalized = d.drive.toUpperCase().replace(/\\/g, '/');
+    return !configDisks.includes(normalized);
+  });
+
+  if (availableDisks.length === 0) {
+    this.showToast('没有可用的新硬盘来替换', 'error');
+    return;
+  }
+
+  this.replaceDiskForm = {
+    lostDisk: lostDisk || (this.ecStatus.lost_disks?.[0] || ''),
+    newDisk: '',
+    availableDisks: availableDisks,
+    error: ''
+  };
+  this.showReplaceDiskDialog = true;
+},
+
+// 关闭替换硬盘对话框
+closeReplaceDiskDialog() {
+  this.showReplaceDiskDialog = false;
+},
+
+// 提交替换硬盘
+async submitReplaceDisk() {
+  const { lostDisk, newDisk } = this.replaceDiskForm;
+  this.replaceDiskForm.error = '';
+
+  if (!lostDisk) {
+    this.replaceDiskForm.error = '请选择要替换的离线磁盘';
+    return;
+  }
+  if (!newDisk) {
+    this.replaceDiskForm.error = '请选择用于替换的新硬盘';
+    return;
+  }
+
+  try {
+    this.showToast('正在替换硬盘并重建数据...', 'info');
+    this.closeReplaceDiskDialog();
+
+    const response = await axios.post('/api/ec_recover', {
+      lost_disk: lostDisk,
+      new_disk: newDisk
+    });
+
+    this.showToast(`${response.data.message || '硬盘替换成功，数据重建完成'}`, 'success');
+    await this.loadData();
+  } catch (error) {
+    this.showToast(`替换失败: ${error.response?.data?.error || error.message}`, 'error');
+  }
+},
+
 openECDetailConfig() {
-  const window = this.createWindow('ec-detail', '纠删码详细配置', '🛡️', {
+  const window = this.createWindow('ec-detail', '纠删码详细配置', 'shield', {
     width: 700,
     height: 550,
     // 将当前的 ecStatus 数据传递给新窗口
@@ -3279,20 +3333,20 @@ openECDetailConfig() {
     // 取消纠删码配置
 async removeEcConfig() {
   if (!this.user.is_admin) {
-    this.showToast('❌ 需要管理员权限', 'error');
+    this.showToast('需要管理员权限', 'error');
     return;
   }
 
-  if (!confirm('⚠️ 警告：删除纠删码配置\n\n此操作将：\n1. 删除所有纠删码文件（无法恢复）\n2. 清除纠删码配置\n3. 释放参与纠删码的磁盘\n\n确定要继续吗？')) {
+  if (!confirm('警告：删除纠删码配置\n\n此操作将：\n1. 删除所有纠删码文件（无法恢复）\n2. 清除纠删码配置\n3. 释放参与纠删码的磁盘\n\n确定要继续吗？')) {
     return;
   }
 
   try {
-    this.showToast('🚀 正在删除纠删码配置...', 'info');
+    this.showToast('正在删除纠删码配置...', 'info');
 
     const response = await axios.post('/api/ec_remove', { confirm: true });
 
-    this.showToast(`✅ ${response.data.message}`, 'success');
+    this.showToast(`${response.data.message}`, 'success');
 
     await this.loadData();
 
@@ -3303,7 +3357,7 @@ async removeEcConfig() {
     });
 
   } catch (error) {
-    this.showToast(`❌ 删除失败: ${error.response?.data?.error || error.message}`, 'error');
+    this.showToast(`删除失败: ${error.response?.data?.error || error.message}`, 'error');
   }
 },
 
@@ -3311,12 +3365,12 @@ async removeEcConfig() {
     // 批量导出纠删码文件
 async exportAllEcFiles() {
   if (!this.user.is_admin) {
-    this.showToast('❌ 需要管理员权限', 'error');
+    this.showToast('需要管理员权限', 'error');
     return;
   }
 
   if (!this.ecStatus.is_configured) {
-    this.showToast('❌ 未配置纠删码', 'error');
+    this.showToast('未配置纠删码', 'error');
     return;
   }
 
@@ -3324,7 +3378,7 @@ async exportAllEcFiles() {
   const availableDisks = this.availableDrives.map(d => d.drive);
 
   if (availableDisks.length === 0) {
-    this.showToast('❌ 没有可用的物理磁盘', 'error');
+    this.showToast('没有可用的物理磁盘', 'error');
     return;
   }
 
@@ -3340,7 +3394,7 @@ async exportAllEcFiles() {
 
   const index = parseInt(selection) - 1;
   if (index < 0 || index >= availableDisks.length) {
-    this.showToast('❌ 无效的选择', 'error');
+    this.showToast('无效的选择', 'error');
     return;
   }
 
@@ -3355,7 +3409,7 @@ async exportAllEcFiles() {
   }
 
   try {
-    this.showToast('🚀 正在导出文件，请稍候...', 'info');
+    this.showToast('正在导出文件，请稍候...', 'info');
 
     const response = await axios.post('/api/ec_export_all', {
       target_disk: targetDisk
@@ -3364,7 +3418,7 @@ async exportAllEcFiles() {
     const data = response.data;
 
     // 显示详细结果
-    let message = `✅ 导出完成！\n\n`;
+    let message = `导出完成！\n\n`;
     message += `总文件数: ${data.total_files}\n`;
     message += `成功导出: ${data.exported_count}\n`;
     message += `失败文件: ${data.failed_count}\n\n`;
@@ -3378,17 +3432,17 @@ async exportAllEcFiles() {
     this.showToast(data.message, data.failed_count > 0 ? 'warning' : 'success');
 
   } catch (error) {
-    this.showToast(`❌ 导出失败: ${error.response?.data?.error || error.message}`, 'error');
+    this.showToast(`导出失败: ${error.response?.data?.error || error.message}`, 'error');
   }
 },
 
 async checkCurrentUser() {
-  // 1. 检查 URL 中是否有 token 参数
+  // 检查 URL 中是否有 token 参数
   const urlParams = new URLSearchParams(window.location.search);
   const accessToken = urlParams.get('token');
 
   if (accessToken) {
-    // ✅ 访问令牌登录流程
+    // 访问令牌登录流程
     try {
       const res = await axios.post('/api/verify-access-token', {
         token: accessToken
@@ -3407,19 +3461,18 @@ async checkCurrentUser() {
     localStorage.setItem('userAvatar', res.data.user.avatar || '');  // 单独保存头像
     axios.defaults.headers.common['Authorization'] = 'Bearer ' + res.data.token;
 
-        // ✅ 清除 URL 中的 token(安全!)
+        // 清除 URL 中的 token(安全!)
         window.history.replaceState({}, document.title, '/desktop');
 
         await this.loadData();
-        this.showToast(`✅ 欢迎回来, ${this.user.username}`, 'success');
+        this.showToast(`欢迎回来, ${this.user.username}`, 'success');
         return;
       }
     } catch (err) {
-  console.log('[DEBUG] 访问令牌需要刷新，正在跳转登录...');
       // 清除本地认证信息
       localStorage.removeItem('token');
       localStorage.removeItem('user');
-      // ✅ 跳转回管理端登录页,带上 redirect=client 参数
+      // 跳转回管理端登录页,带上 redirect=client 参数
       setTimeout(async () => {
         try {
           const nodeInfo = await axios.get('/api/node-info').then(res => res.data);
@@ -3433,7 +3486,7 @@ async checkCurrentUser() {
     }
   }
 
-  // 2. 检查本地是否有 token
+  // 检查本地是否有 token
   const localToken = localStorage.getItem('token');
   if (localToken) {
     try {
@@ -3451,15 +3504,14 @@ async checkCurrentUser() {
 }
    } catch (err) {
   // token 过期,清除（静默处理，不显示错误）
-  console.log('[DEBUG] 本地token已过期，需要重新登录');
   localStorage.removeItem('token');
   localStorage.removeItem('user');
   delete axios.defaults.headers.common['Authorization'];
 }
   }
 
-  // 3. 都没有,跳转回管理端登录页
-  this.showToast('❌ 未登录,请先登录', 'warning');
+  // 都没有,跳转回管理端登录页
+  this.showToast('未登录,请先登录', 'warning');
   setTimeout(async () => {
     try {
       const nodeInfo = await axios.get('/api/node-info').then(res => res.data);
@@ -3507,61 +3559,54 @@ async checkCurrentUser() {
     },
 
     getFileIcon(filename) {
-      if (!filename) return '📄';
+      if (!filename) return 'file';
 
       if (filename.endsWith('.encrypted')) {
-        return '🔒';
+        return 'file-locked';
       }
 
       const ext = filename.split('.').pop().toLowerCase();
 
       const icons = {
-        // Office - Word (蓝色)
-        docx: '📘', doc: '📘', odt: '📘',
-
-        // Office - Excel (图表/绿色系)
-        xlsx: '📊', xls: '📊', csv: '📈', ods: '📊',
-
-        // Office - PPT (投影仪/橙色系)
-        pptx: '📽️', ppt: '📽️', odp: '📽️',
-
-        // PDF (红色)
-        pdf: '📕',
+        // Office
+        docx: 'file-word', doc: 'file-word', odt: 'file-word',
+        xlsx: 'file-excel', xls: 'file-excel', csv: 'file-excel', ods: 'file-excel',
+        pptx: 'file-ppt', ppt: 'file-ppt', odp: 'file-ppt',
+        pdf: 'file-pdf',
 
         // 图片
-        jpg: '🖼️', jpeg: '🖼️', png: '🖼️', gif: '🖼️',
-        bmp: '🖼️', webp: '🖼️', svg: '🎨', ico: '🎨',
+        jpg: 'file-image', jpeg: 'file-image', png: 'file-image', gif: 'file-image',
+        bmp: 'file-image', webp: 'file-image', svg: 'file-image', ico: 'file-image',
 
         // 视频
-        mp4: '🎬', mkv: '🎬', avi: '🎬', mov: '🎬',
-        wmv: '🎬', flv: '🎬', webm: '🎬',
+        mp4: 'file-video', mkv: 'file-video', avi: 'file-video', mov: 'file-video',
+        wmv: 'file-video', flv: 'file-video', webm: 'file-video',
 
         // 音频
-        mp3: '🎵', wav: '🎵', flac: '🎵', m4a: '🎵',
-        wma: '🎵', ogg: '🎵', aac: '🎵',
+        mp3: 'file-audio', wav: 'file-audio', flac: 'file-audio', m4a: 'file-audio',
+        wma: 'file-audio', ogg: 'file-audio', aac: 'file-audio',
 
-        // 压缩包
-        zip: '📦', rar: '📦', '7z': '📦', tar: '📦',
-        gz: '📦', xz: '📦', iso: '💿',
+        // 压缩包与镜像
+        zip: 'file-archive', rar: 'file-archive', '7z': 'file-archive', tar: 'file-archive',
+        gz: 'file-archive', xz: 'file-archive', iso: 'file-disc',
 
-        // 代码/文本
-        txt: '📝', md: '📝', log: '📝',
-        html: '🌐', htm: '🌐',
-        js: '📜', ts: '📜', json: '⚙️', css: '🎨',
-        py: '🐍', java: '☕', c: '💻', cpp: '💻',
+        // 文本与代码
+        txt: 'file-text', md: 'file-text', log: 'file-text',
+        html: 'file-code', htm: 'file-code', js: 'file-code', ts: 'file-code', json: 'file-code',
+        css: 'file-code', py: 'file-code', java: 'file-code', c: 'file-code', cpp: 'file-code',
 
-        // 系统/执行
-        exe: '🚀', sh: '💻', bat: '💻'
+        // 可执行文件与脚本
+        exe: 'file-exec', sh: 'file-exec', bat: 'file-exec'
       };
 
-      return icons[ext] || '📄';
+      return icons[ext] || 'file';
     },
 
 
     copyToClipboard(text) {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).then(() => {
-          this.showToast('✅ 已复制到剪贴板', 'success');
+          this.showToast('已复制到剪贴板', 'success');
         }).catch(err => {
           console.error('复制失败:', err);
           this.fallbackCopyToClipboard(text);
@@ -3582,10 +3627,10 @@ async checkCurrentUser() {
 
       try {
         document.execCommand('copy');
-        this.showToast('✅ 已复制到剪贴板', 'success');
+        this.showToast('已复制到剪贴板', 'success');
       } catch (err) {
         console.error('复制失败:', err);
-        this.showToast('❌ 复制失败,请手动复制', 'error');
+        this.showToast('复制失败,请手动复制', 'error');
       }
 
       document.body.removeChild(textArea);
@@ -3594,16 +3639,18 @@ async checkCurrentUser() {
     // 显示Toast提示消息
     showToast(message, type = 'info') {
         const toast = document.createElement('div');
-        toast.textContent = message;
-        toast.className = `fixed top-5 left-1/2 transform -translate-x-1/2 text-white px-6 py-3 rounded-lg shadow-lg z-[2000] opacity-0 transition-all duration-300`;
+        const toastIcons = { success: 'check-circle', error: 'x-circle', warning: 'exclamation' };
+        toast.innerHTML = iconSvg(toastIcons[type] || 'info', 'mr-2');
+        toast.append(message);
+        toast.className = `fixed top-5 left-1/2 transform -translate-x-1/2 text-white text-sm px-5 py-3 rounded-lg shadow-lg z-[2000] flex items-center opacity-0 transition-all duration-300`;
 
         // 根据类型设置颜色
         if (type === 'success') {
-            toast.classList.add('bg-green-500');
+            toast.classList.add('bg-green-600');
         } else if (type === 'error') {
-            toast.classList.add('bg-red-500');
+            toast.classList.add('bg-red-600');
         } else {
-            toast.classList.add('bg-blue-500');
+            toast.classList.add('bg-gray-800');
         }
 
         document.body.appendChild(toast);
@@ -3628,6 +3675,9 @@ async checkCurrentUser() {
 },
 
   computed: {
+      apiBaseURL() {
+    return axios.defaults.baseURL || '';
+  },
       // 搜索匹配的应用
 matchedApps() {
   if (!this.searchQuery.trim()) return [];
@@ -3698,6 +3748,21 @@ setInterval(() => {
     }
   });
 
+  // Ctrl+K 打开或关闭全局搜索，Esc 关闭
+  document.addEventListener('keydown', (e) => {
+    if (!this.loggedIn || e.isComposing) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (this.searchBarOpen) {
+        this.closeSearch();
+      } else {
+        this.openSearch();
+      }
+    } else if (e.key === 'Escape' && this.searchBarOpen) {
+      this.closeSearch();
+    }
+  });
+
   document.addEventListener('click', () => {
     if (this.contextMenu.show) {
       this.closeContextMenu();
@@ -3711,15 +3776,13 @@ setInterval(() => {
     const match = currentPath.match(/^(\/proxy\/node\/[^\/]+)/);
     if (match) {
       axios.defaults.baseURL = match[1];
-      console.log('[DEBUG] 设置axios baseURL:', match[1]);
     }
   }
   this.checkCurrentUser();
-
 
 
 },
 updated() {
 
 }
-}).mount('#app');
+}).component('ui-icon', UiIcon).mount('#app');

@@ -6,108 +6,92 @@
     <title>节点配置向导</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+    <link rel="stylesheet" href="static/ui.css">
     <style>
         body {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: var(--ui-wallpaper);
             min-height: 100vh;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
         .setup-card {
-            background: white;
-            border-radius: 16px;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            background: var(--ui-surface);
+            border-radius: var(--ui-radius-lg);
+            box-shadow: var(--ui-shadow-window);
             padding: 40px;
             max-width: 500px;
             width: 90%;
+        }
+        .setup-card .btn {
+            width: 100%;
+            padding: 11px 16px;
+            font-size: 15px;
+            margin-bottom: 10px;
         }
         .input-group {
             margin-bottom: 20px;
         }
         .input-group label {
             display: block;
-            margin-bottom: 8px;
-            font-weight: 600;
-            color: #374151;
+            margin-bottom: 6px;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--ui-text-2);
         }
         .input-group input {
             width: 100%;
-            padding: 12px;
-            border: 2px solid #e5e7eb;
-            border-radius: 8px;
+            padding: 10px 12px;
+            border: 1px solid var(--ui-border-strong);
+            border-radius: var(--ui-radius);
             font-size: 14px;
-            transition: all 0.3s;
+            transition: border-color 0.15s, box-shadow 0.15s;
         }
         .input-group input:focus {
             outline: none;
-            border-color: #667eea;
-            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
-        }
-        .btn {
-            width: 100%;
-            padding: 12px;
-            border: none;
-            border-radius: 8px;
-            font-size: 16px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.3s;
-            margin-bottom: 10px;
-        }
-        .btn-primary {
-            background: #667eea;
-            color: white;
-        }
-        .btn-primary:hover {
-            background: #5568d3;
-            transform: translateY(-2px);
-            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
-        }
-        .btn-secondary {
-            background: #f3f4f6;
-            color: #374151;
-        }
-        .btn-secondary:hover {
-            background: #e5e7eb;
-        }
-        .btn:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
+            border-color: var(--ui-primary);
+            box-shadow: 0 0 0 3px var(--ui-primary-ring);
         }
         .status-message {
-            padding: 12px;
-            border-radius: 8px;
+            padding: 10px 12px;
+            border-radius: var(--ui-radius);
+            font-size: 14px;
             margin-bottom: 20px;
             display: none;
         }
         .status-message.success {
-            background: #d1fae5;
-            color: #065f46;
+            background: #f0fdf4;
+            color: #166534;
             display: block;
         }
         .status-message.error {
-            background: #fee2e2;
+            background: var(--ui-danger-soft);
             color: #991b1b;
             display: block;
         }
         .status-message.info {
-            background: #dbeafe;
+            background: var(--ui-primary-soft);
             color: #1e40af;
             display: block;
         }
         .icon {
-            font-size: 48px;
-            text-align: center;
-            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 56px;
+            height: 56px;
+            margin: 0 auto 20px;
+            border-radius: 14px;
+            background: var(--ui-primary-soft);
+            color: var(--ui-primary);
+            font-size: 30px;
         }
     </style>
 </head>
 <body>
     <div class="setup-card">
-        <div class="icon">🚀</div>
-        <h1 style="text-align: center; margin-bottom: 10px; color: #1f2937; font-size: 24px;">NAS 节点配置向导</h1>
+        <div class="icon"><span data-icon="server"></span></div>
+        <h1 style="text-align: center; margin-bottom: 8px; color: var(--ui-text); font-size: 24px; font-weight: 600;">NAS 节点配置向导</h1>
         <p style="text-align: center; color: #6b7280; margin-bottom: 30px;">首次启动需要配置管理端连接信息</p>
 
         <div id="statusMessage" class="status-message"></div>
@@ -151,26 +135,29 @@
             </div>
 
             <button type="button" class="btn btn-secondary" onclick="testConnection()">
-                🔍 测试连接
+                <span data-icon="search"></span> 测试连接
             </button>
 
             <button type="submit" class="btn btn-primary" id="saveBtn">
-                💾 保存配置并注册
+                <span data-icon="save"></span> 保存配置并注册
             </button>
         </form>
 
         <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #e5e7eb;">
             <p style="color: #6b7280; font-size: 12px; text-align: center;">
-                💡 提示: 配置保存后将跳转到管理端进行登录
+                <span data-icon="lightbulb"></span> 提示: 配置保存后将跳转到管理端进行登录
             </p>
         </div>
     </div>
 
+    <script src="static/icons.js"></script>
     <script>
         // 显示状态消息
         function showMessage(message, type = 'info') {
             const statusDiv = document.getElementById('statusMessage');
-            statusDiv.textContent = message;
+            const icons = { success: 'check-circle', error: 'x-circle' };
+            statusDiv.innerHTML = iconSvg(icons[type] || 'info');
+            statusDiv.append(' ' + message);
             statusDiv.className = `status-message ${type}`;
 
             if (type === 'success') {
@@ -200,17 +187,17 @@
                 });
 
                 if (response.data.success) {
-                    showMessage('✅ 连接成功!', 'success');
+                    showMessage('连接成功!', 'success');
                 } else {
-                    showMessage('❌ 连接失败: ' + (response.data.error || '未知错误'), 'error');
+                    showMessage('连接失败: ' + (response.data.error || '未知错误'), 'error');
                 }
             } catch (error) {
                 if (error.code === 'ECONNABORTED') {
-                    showMessage('❌ 连接超时,请检查管理端地址是否正确', 'error');
+                    showMessage('连接超时,请检查管理端地址是否正确', 'error');
                 } else if (error.response) {
-                    showMessage('❌ 连接失败: ' + (error.response.data?.error || error.message), 'error');
+                    showMessage('连接失败: ' + (error.response.data?.error || error.message), 'error');
                 } else {
-                    showMessage('❌ 无法连接到管理端: ' + error.message, 'error');
+                    showMessage('无法连接到管理端: ' + error.message, 'error');
                 }
             }
         }
@@ -230,7 +217,7 @@
 
             const saveBtn = document.getElementById('saveBtn');
             saveBtn.disabled = true;
-            saveBtn.textContent = '⏳ 保存中...';
+            saveBtn.textContent = '保存中...';
 
             try {
                 const response = await axios.post('/api/setup/save', {
@@ -240,24 +227,23 @@
                 });
 
                 if (response.data.success) {
-                    showMessage('✅ 配置保存成功!', 'success');
+                    showMessage('配置保存成功!', 'success');
 
                     setTimeout(() => {
                         document.body.innerHTML = `
-                            <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; display: flex; align-items: center; justify-content: center;">
-                                <div style="background: white; border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); padding: 40px; max-width: 500px; text-align: center;">
-                                    <div style="font-size: 64px; margin-bottom: 20px;">✅</div>
-                                    <h1 style="font-size: 24px; color: #1f2937; margin-bottom: 16px;">配置完成!</h1>
+                            <div style="background: var(--ui-wallpaper); min-height: 100vh; width: 100%; display: flex; align-items: center; justify-content: center;">
+                                <div class="setup-card" style="text-align: center;">
+                                    <div style="font-size: 64px; margin-bottom: 20px;">${iconSvg('ok')}</div>
+                                    <h1 style="font-size: 24px; font-weight: 600; color: var(--ui-text); margin-bottom: 16px;">配置完成!</h1>
                                     <p style="color: #6b7280; margin-bottom: 24px;">节点已成功注册到管理端</p>
                                     <p style="color: #374151; margin-bottom: 32px; font-weight: 600;">
                                         节点ID: ${nodeId}
                                     </p>
-                                    <button onclick="window.location.href='${masterUrl}'"
-                                           style="background: #667eea; color: white; padding: 12px 32px; border-radius: 8px; border: none; font-weight: 600; cursor: pointer; font-size: 16px; margin-bottom: 12px; width: 100%;">
+                                    <button onclick="window.location.href='${masterUrl}'" class="btn btn-primary">
                                         前往管理端查看 →
                                     </button>
                                     <p style="color: #9ca3af; font-size: 14px; margin-top: 16px;">
-                                        💡 在管理端"节点管理"中可以看到 "${nodeId}"
+                                        ${iconSvg('lightbulb')} 在管理端"节点管理"中可以看到 "${nodeId}"
                                     </p>
                                     <p style="color: #9ca3af; font-size: 12px; margin-top: 24px;">
                                         3秒后自动跳转...
@@ -266,20 +252,20 @@
                             </div>
                         `;
 
-                        // ✅ 3秒后自动跳转
+                        // 3秒后自动跳转
                         setTimeout(() => {
                             window.location.href = masterUrl;
                         }, 3000);
                     }, 1000);
                 } else {
-                    showMessage('❌ 保存失败: ' + response.data.error, 'error');
+                    showMessage('保存失败: ' + response.data.error, 'error');
                     saveBtn.disabled = false;
-                    saveBtn.textContent = '💾 保存配置并注册';
+                    saveBtn.innerHTML = iconSvg('save') + ' 保存配置并注册';
                 }
             } catch (error) {
-                showMessage('❌ 保存失败: ' + error.message, 'error');
+                showMessage('保存失败: ' + error.message, 'error');
                 saveBtn.disabled = false;
-                saveBtn.textContent = '💾 保存配置并注册';
+                saveBtn.innerHTML = iconSvg('save') + ' 保存配置并注册';
             }
         });
 
@@ -292,7 +278,7 @@
                 if (config.master_url) {
                     document.getElementById('masterUrl').value = config.master_url;
                     // 如果有旧配置，提示用户只是密钥错了
-                    showMessage('⚠️ 检测到密钥可能已失效，请更新共享密钥', 'error');
+                    showMessage('检测到密钥可能已失效，请更新共享密钥', 'error');
                 }
                 if (config.node_id) {
                     document.getElementById('nodeId').value = config.node_id;

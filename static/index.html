@@ -8,6 +8,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
   <script src="/static/vendor/axios.min.js"></script>
+  <script src="/static/icons.js"></script>
   <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
 
   <!-- PWA -->
@@ -105,36 +106,32 @@
 
 <!-- PWA 事件处理 -->
 <script>
-// ====== PWA 功能脚本 ======
+// PWA 功能脚本
 
 // Service Worker 注册
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
       const registration = await navigator.serviceWorker.register('/static/pwa/sw.js');
-      console.log('✅ Service Worker 注册成功:', registration.scope);
 
       // 检查更新
       registration.addEventListener('updatefound', () => {
         const newWorker = registration.installing;
-        console.log('🔄 发现新版本...');
 
         newWorker.addEventListener('statechange', () => {
           if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-            console.log('📦 新版本已就绪');
             showUpdateNotification();
           }
         });
       });
 
     } catch (error) {
-      console.error('❌ Service Worker 注册失败:', error);
+      console.error('Service Worker 注册失败:', error);
     }
   });
 
   // 监听 SW 控制权变化
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    console.log('🔄 Service Worker 已更新，刷新页面...');
     window.location.reload();
   });
 }
@@ -148,7 +145,7 @@ function showUpdateNotification() {
   }
 
   setTimeout(() => {
-    if (confirm('🔄 发现新版本，是否立即更新？')) {
+    if (confirm('发现新版本，是否立即更新？')) {
       navigator.serviceWorker.getRegistration().then(reg => {
         if (reg && reg.waiting) {
           reg.waiting.postMessage({ type: 'SKIP_WAITING' });
@@ -163,7 +160,6 @@ let deferredPrompt = null;
 let installBannerShown = false;
 
 window.addEventListener('beforeinstallprompt', (e) => {
-  console.log('💡 PWA 可以安装');
   e.preventDefault();
   deferredPrompt = e;
 
@@ -197,7 +193,7 @@ function showInstallBanner() {
   banner.id = 'pwa-install-banner';
   banner.className = 'install-banner';
   banner.innerHTML = `
-    <span style="margin-right: 15px;">📱 将 NAS 添加到主屏幕，获得更好的体验</span>
+    <span style="margin-right: 15px;">${iconSvg('device-mobile')} 将 NAS 添加到主屏幕，获得更好的体验</span>
     <button class="install-btn" onclick="installPWA()">立即安装</button>
     <button class="dismiss-btn" onclick="dismissInstallBanner()">×</button>
   `;
@@ -218,12 +214,9 @@ window.installPWA = async function() {
     deferredPrompt.prompt();
     const { outcome } = await deferredPrompt.userChoice;
 
-    console.log('PWA 安装结果:', outcome);
 
     if (outcome === 'accepted') {
-      console.log('🎉 用户同意安装 PWA');
     } else {
-      console.log('😔 用户拒绝安装 PWA');
     }
 
     deferredPrompt = null;
@@ -263,20 +256,19 @@ function isPWAMode() {
 
 // PWA 安装完成事件
 window.addEventListener('appinstalled', () => {
-  console.log('🎉 PWA 安装成功！');
 
   // 移除安装横幅
   removeInstallBanner();
 
   // 显示成功消息
   if (window.app && window.app.infoMessage !== undefined) {
-    window.app.infoMessage = '🎉 应用已成功添加到主屏幕！';
+    window.app.infoMessage = '应用已成功添加到主屏幕！';
     setTimeout(() => {
       window.app.infoMessage = '';
     }, 3000);
   } else {
     // 降级方案
-    alert('🎉 应用已成功添加到主屏幕！');
+    alert('应用已成功添加到主屏幕！');
   }
 
   // 清理
@@ -285,7 +277,6 @@ window.addEventListener('appinstalled', () => {
 
 // PWA 模式优化
 if (isPWAMode()) {
-  console.log('🚀 运行在 PWA 模式');
   document.body.classList.add('pwa-mode');
 
   // PWA 模式下的特殊处理
@@ -293,7 +284,7 @@ if (isPWAMode()) {
     // 添加状态栏适配
     if (window.app && window.app.infoMessage !== undefined) {
       // 短暂显示PWA模式提示
-      window.app.infoMessage = '🚀 PWA 模式已启用';
+      window.app.infoMessage = 'PWA 模式已启用';
       setTimeout(() => {
         window.app.infoMessage = '';
       }, 2000);
@@ -303,9 +294,8 @@ if (isPWAMode()) {
 
 // 网络状态监听
 window.addEventListener('online', () => {
-  console.log('🌍 网络已连接');
   if (window.app && window.app.infoMessage !== undefined) {
-    window.app.infoMessage = '🌍 网络已恢复';
+    window.app.infoMessage = '网络已恢复';
     setTimeout(() => {
       window.app.infoMessage = '';
     }, 2000);
@@ -313,28 +303,19 @@ window.addEventListener('online', () => {
 });
 
 window.addEventListener('offline', () => {
-  console.log('📡 网络已断开');
   if (window.app && window.app.errorMessage !== undefined) {
-    window.app.errorMessage = '📡 网络连接已断开，部分功能可能不可用';
+    window.app.errorMessage = '网络连接已断开，部分功能可能不可用';
     setTimeout(() => {
       window.app.errorMessage = '';
     }, 5000);
   }
-});
-
-// 调试：显示 PWA 信息
-console.log('PWA 状态:', {
-  'Service Worker 支持': 'serviceWorker' in navigator,
-  '当前运行模式': isPWAMode() ? 'PWA独立模式' : '浏览器模式',
-  '网络状态': navigator.onLine ? '在线' : '离线',
-  '可安装': deferredPrompt !== null
 });
 </script>
 
 <body class="bg-gray-100 min-h-screen">
   <div id="app" class="max-w-5xl mx-auto p-6">
 
-    <!-- ========== 未登录时显示注册/登录表单 ========== -->
+    <!-- 未登录时显示注册/登录表单 -->
     <div v-if="!loggedIn" class="w-full max-w-md mx-auto p-6 mt-16 bg-white rounded-xl shadow">
       <!-- 登录表单 -->
       <div v-if="!showRegister">
@@ -379,7 +360,7 @@ console.log('PWA 状态:', {
       <p v-if="infoMessage" class="mt-4 text-center text-green-600">{{ infoMessage }}</p>
     </div>
 
-    <!-- ========== 已登录主界面 ========== -->
+    <!-- 已登录主界面 -->
     <div v-else class="w-full">
 
       <!-- 顶部栏 -->
@@ -399,7 +380,7 @@ console.log('PWA 状态:', {
         <button @click="showChangePasswordForm" class="bg-gray-500 text-white px-3 py-1 rounded">修改密码</button>
         <button v-if="user.is_admin" @click="showUserAdmin=true" class="bg-indigo-500 text-white px-3 py-1 rounded">用户管理</button>
         <button @click="openEcDialog" class="bg-gray-700 text-white px-4 py-2 rounded">打开纠删码配置</button>
-        <button v-if="user.is_admin" @click="openEncryptionDialog" class="bg-purple-600 text-white px-4 py-2 rounded">🔒 加密磁盘管理</button>
+        <button v-if="user.is_admin" @click="openEncryptionDialog" class="bg-purple-600 text-white px-4 py-2 rounded"><span data-icon="lock"></span> 加密磁盘管理</button>
       </div>
 
       <!-- 管理员用户管理界面 -->
@@ -469,25 +450,25 @@ console.log('PWA 状态:', {
           <h3 class="font-bold text-md mb-2">纠删码阵列健康状态</h3>
 
           <div v-if="ecStatus.is_healthy" class="flex items-center text-green-600">
-            <span class="text-2xl mr-2">✅</span>
+            <span class="text-2xl mr-2"><span data-icon="ok"></span></span>
             <span>系统健康，所有数据均有冗余保护。</span>
           </div>
 
           <div v-else>
             <div v-if="ecStatus.can_rebuild" class="bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 p-4">
-              <p class="font-bold">⚠️ 系统状态降级！</p>
+              <p class="font-bold"><span data-icon="warn"></span> 系统状态降级！</p>
               <p>以下硬盘已丢失，但数据仍可恢复：</p>
               <ul class="list-disc list-inside mt-2">
                 <li v-for="disk in ecStatus.lost_disks" :key="disk" class="flex items-center justify-between">
                   <span class="font-mono">{{ disk }}</span>
                   <button @click="openEcRecoverDialog(disk)" class="bg-yellow-500 hover:bg-yellow-600 text-white text-sm px-3 py-1 rounded">
-                    🚀 恢复
+                    <span data-icon="wrench"></span> 恢复
                   </button>
                 </li>
               </ul>
             </div>
             <div v-else class="bg-red-100 border-l-4 border-red-500 text-red-700 p-4">
-              <p class="font-bold">🚨 严重错误！数据可能已丢失！</p>
+              <p class="font-bold"><span data-icon="exclamation"></span> 严重错误！数据可能已丢失！</p>
               <p>丢失的硬盘数量 ({{ ecStatus.lost_disks.length }}) 已超出冗余上限 (m={{ ecStatus.m }})。</p>
             </div>
           </div>
@@ -550,8 +531,8 @@ console.log('PWA 状态:', {
             <td class="p-2 text-center"><input type="checkbox" v-model="selectedDrivesForPasswordSet" :value="disk.drive"></td>
             <td class="p-2 font-mono">{{ disk.drive }}</td>
             <td class="p-2">
-              <span v-if="disk.is_configured && disk.is_unlocked" class="bg-green-100 text-green-800 text-xs font-medium px-2.5 py-0.5 rounded">✅ 已解锁</span>
-              <span v-else-if="disk.is_configured && !disk.is_unlocked" class="bg-red-100 text-red-800 text-xs font-medium px-2.5 py-0.5 rounded">🔒 已锁定</span>
+              <span v-if="disk.is_configured && disk.is_unlocked" class="bg-green-100 text-green-800 text-xs font-medium px-2.5 py-0.5 rounded"><span data-icon="lock-open"></span> 已解锁</span>
+              <span v-else-if="disk.is_configured && !disk.is_unlocked" class="bg-red-100 text-red-800 text-xs font-medium px-2.5 py-0.5 rounded"><span data-icon="lock"></span> 已锁定</span>
             </td>
             <td class="p-2">
               <div v-if="disk.is_configured && !disk.is_unlocked" class="flex items-center space-x-1">
@@ -597,7 +578,7 @@ console.log('PWA 状态:', {
   </div>
 </div>
 
-      <!-- ========= 文件管理 ========== -->
+      <!-- 文件管理 -->
       <div class="bg-white p-4 rounded shadow mt-8">
         <h2 class="text-xl font-semibold mb-3">文件管理</h2>
 
@@ -631,13 +612,13 @@ console.log('PWA 状态:', {
 
           <!-- 上传文件 -->
           <button @click="showUploadDialog = true" class="bg-indigo-600 text-white rounded px-3 py-1 ml-2">
-            📤 上传文件
+            <span data-icon="upload"></span> 上传文件
           </button>
 
           <span class="ml-2 text-gray-600 text-sm">{{ uploadInfo }}</span>
           <!-- 搜索按钮 -->
           <button @click="showSearchDialog = true" class="ml-2 px-3 py-1 bg-green-500 text-white rounded">
-            🔍 搜索文件
+            <span data-icon="search"></span> 搜索文件
           </button>
         </div>
 
@@ -668,14 +649,14 @@ console.log('PWA 状态:', {
                          @keyup.esc="cancelRename"
                          class="border px-2 py-1 rounded flex-1"
                          ref="renameInput" />
-                  <button @click="submitRename(item)" class="text-green-600 hover:text-green-800 text-lg">✓</button>
-                  <button @click="cancelRename" class="text-red-600 hover:text-red-800 text-lg">✗</button>
+                  <button @click="submitRename(item)" class="text-green-600 hover:text-green-800 text-lg"><span data-icon="check"></span></button>
+                  <button @click="cancelRename" class="text-red-600 hover:text-red-800 text-lg"><span data-icon="x"></span></button>
                 </div>
 
                 <!-- 正常显示模式 -->
                 <div v-else>
-                  <span v-if="item.is_dir" class="text-blue-600 cursor-pointer" @click="goDir(item.name)">📁 {{ item.name }}</span>
-                  <span v-else>📄 {{ item.name }}</span>
+                  <span v-if="item.is_dir" class="text-blue-600 cursor-pointer" @click="goDir(item.name)"><span data-icon="folder"></span> {{ item.name }}</span>
+                  <span v-else><span data-icon="document"></span> {{ item.name }}</span>
                 </div>
               </td>
               <td>{{ item.is_dir ? "文件夹" : "文件" }}</td>
@@ -706,10 +687,10 @@ console.log('PWA 状态:', {
         </table>
       </div>
 
-      <!-- ========== 修改密码弹窗 ========== -->
+      <!-- 修改密码弹窗 -->
       <div v-if="showChangePw" class="fixed left-0 top-0 w-full h-full bg-black bg-opacity-30 flex items-center justify-center z-50">
         <div class="bg-white rounded shadow-lg p-8 w-full max-w-sm relative">
-          <button @click="showChangePw=false" class="absolute right-4 top-4 text-gray-400">✖</button>
+          <button @click="showChangePw=false" class="absolute right-4 top-4 text-gray-400"><span data-icon="x"></span></button>
           <h2 class="text-xl font-bold mb-4">修改密码</h2>
           <input v-model="pwForm.old_password" type="password" placeholder="原密码" class="w-full border px-2 py-1 mb-2"/>
           <input v-model="pwForm.new_password" type="password" placeholder="新密码" class="w-full border px-2 py-1 mb-2"/>
@@ -719,10 +700,10 @@ console.log('PWA 状态:', {
         </div>
       </div>
 
-      <!-- ========== 管理员重置密码弹窗 ========== -->
+      <!-- 管理员重置密码弹窗 -->
       <div v-if="resetUser" class="fixed left-0 top-0 w-full h-full bg-black bg-opacity-30 flex items-center justify-center z-50">
         <div class="bg-white rounded shadow-lg p-8 w-full max-w-sm relative">
-          <button @click="resetUser=null" class="absolute right-4 top-4 text-gray-400">✖</button>
+          <button @click="resetUser=null" class="absolute right-4 top-4 text-gray-400"><span data-icon="x"></span></button>
           <h2 class="text-xl font-bold mb-4">重置 {{resetUser.username}} 的密码</h2>
           <input v-model="resetPwForm.new_password" type="password" placeholder="新密码" class="w-full border px-2 py-1 mb-2"/>
           <input v-model="resetPwForm.confirm" type="password" placeholder="确认新密码" class="w-full border px-2 py-1 mb-2"/>
@@ -731,10 +712,10 @@ console.log('PWA 状态:', {
         </div>
       </div>
 
-      <!-- ========== 文件预览弹窗 ========== -->
+      <!-- 文件预览弹窗 -->
       <div v-if="showPreview" class="fixed left-0 top-0 w-full h-full bg-black bg-opacity-50 flex items-center justify-center z-50">
         <div class="bg-white rounded shadow-lg p-6 relative w-[95vw] max-w-2xl max-h-[90vh] flex flex-col items-center justify-center">
-          <button @click="closePreview" class="absolute right-4 top-2 text-gray-400 text-2xl font-bold">✖</button>
+          <button @click="closePreview" class="absolute right-4 top-2 text-gray-400 text-2xl font-bold"><span data-icon="x"></span></button>
           <template v-if="previewType === 'image'">
             <img :src="previewUrl" class="max-w-full max-h-[75vh] object-contain" />
           </template>
@@ -752,7 +733,7 @@ console.log('PWA 状态:', {
             <pre class="w-full h-[70vh] overflow-auto bg-gray-100 p-4 rounded text-sm whitespace-pre-wrap">{{ textContent }}</pre>
           </template>
           <template v-else>
-            <div>❌ 不支持在线预览</div>
+            <div><span data-icon="error"></span> 不支持在线预览</div>
           </template>
           <div class="mt-2 text-sm text-gray-600">{{ previewingFile?.name }}</div>
         </div>
@@ -846,7 +827,7 @@ console.log('PWA 状态:', {
         </div>
       </div>
 
-      <!-- 🔍 搜索弹窗 -->
+      <!-- 搜索弹窗 -->
       <div v-if="showSearchDialog" class="fixed inset-0 bg-black bg-opacity-30 flex items-center justify-center">
         <div class="bg-white w-[500px] p-4 rounded shadow">
           <h3 class="text-lg font-semibold mb-2">文件搜索</h3>
@@ -892,7 +873,7 @@ console.log('PWA 状态:', {
 
       <div v-if="showEcRecoverDialog" class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
         <div class="bg-white p-6 rounded shadow-lg w-[450px]">
-          <h2 class="text-lg font-bold mb-4">🚀 恢复数据分片</h2>
+          <h2 class="text-lg font-bold mb-4"><span data-icon="wrench"></span> 恢复数据分片</h2>
           <p class="text-sm mb-2">系统检测到硬盘已丢失：</p>
           <div class="bg-gray-100 p-2 rounded font-mono mb-4">{{ recoveryPayload.lost_disk }}</div>
 

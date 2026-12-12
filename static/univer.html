@@ -11,13 +11,14 @@
     <link rel='stylesheet' href='https://cdn.jsdelivr.net/npm/luckysheet@2.1.13/dist/assets/iconfont/iconfont.css' />
     <!-- Word 相关 -->
     <link href="https://cdn.quilljs.com/1.3.7/quill.snow.css" rel="stylesheet">
+    <link rel="stylesheet" href="ui.css">
 
     <style>
         html, body { margin: 0; padding: 0; height: 100%; width: 100%; overflow: hidden; }
         #app { height: 100%; display: flex; flex-direction: column; }
         #toolbar {
-            height: 50px; background: linear-gradient(180deg, #f8f9fa 0%, #e9ecef 100%);
-            border-bottom: 1px solid #ddd;
+            height: 50px; background: var(--ui-surface);
+            border-bottom: 1px solid var(--ui-border);
             display: flex; align-items: center; padding: 0 15px; justify-content: space-between;
         }
         #sheet-container { flex: 1; position: relative; width: 100%; display: none; }
@@ -27,14 +28,7 @@
         .ql-container { font-size: 14px; border: none !important; }
         .ql-editor { min-height: 100%; padding: 40px 60px; }
         .ql-toolbar { border-left: none !important; border-right: none !important; border-top: none !important; }
-        .btn {
-            padding: 8px 18px; background: #4b89ff; color: white; border: none;
-            border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500;
-            transition: all 0.2s;
-        }
-        .btn:hover { background: #3370ff; transform: translateY(-1px); }
-        .btn:disabled { background: #ccc; cursor: not-allowed; transform: none; }
-        #status { font-size: 12px; color: #666; margin-right: 15px; }
+        #status { font-size: 12px; color: var(--ui-muted); margin-right: 15px; }
         .luckysheet-icon { padding-bottom: 0px !important; }
 
         /* 协作用户显示 */
@@ -55,7 +49,7 @@
             font-size: 11px; white-space: nowrap; z-index: 100;
         }
         .online-count {
-            background: #52c41a; color: white; padding: 4px 10px;
+            background: var(--ui-success); color: white; padding: 4px 10px;
             border-radius: 12px; font-size: 12px; font-weight: 500;
         }
 
@@ -81,32 +75,31 @@
         /* 分享对话框 */
 .share-modal {
     display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-    background: rgba(0,0,0,0.5); z-index: 9999; justify-content: center; align-items: center;
+    background: var(--ui-mask); z-index: 9999; justify-content: center; align-items: center;
 }
 .share-modal.show { display: flex; }
 .share-dialog {
-    background: white; border-radius: 12px; padding: 24px; width: 450px;
-    box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+    background: var(--ui-surface); border-radius: var(--ui-radius-lg); padding: 24px; width: 450px;
+    box-shadow: var(--ui-shadow-pop);
 }
-.share-dialog h3 { margin: 0 0 20px; font-size: 18px; }
+.share-dialog h3 { margin: 0 0 20px; font-size: 16px; font-weight: 600; color: var(--ui-text); }
 .share-input {
-    width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 6px;
+    width: 100%; padding: 10px 12px; border: 1px solid var(--ui-border-strong); border-radius: var(--ui-radius);
     font-size: 14px; margin-bottom: 12px; box-sizing: border-box;
 }
+.share-input:focus { outline: none; border-color: var(--ui-primary); box-shadow: 0 0 0 3px var(--ui-primary-ring); }
 .share-link-box {
-    background: #f5f5f5; padding: 12px; border-radius: 6px; word-break: break-all;
-    font-size: 13px; margin: 15px 0; border: 1px solid #e0e0e0;
+    background: var(--ui-surface-2); padding: 12px; border-radius: var(--ui-radius); word-break: break-all;
+    font-size: 13px; margin: 15px 0; border: 1px solid var(--ui-border);
 }
 .share-btn-row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
-.share-btn-row .btn { padding: 10px 20px; }
-.btn-secondary { background: #6c757d !important; }
     </style>
 </head>
 <body>
     <div id="app">
         <div id="toolbar">
             <div style="display: flex; align-items: center; gap: 15px;">
-                <div id="title" style="font-weight: bold; color: #333; font-size: 16px;">📄 协作文档</div>
+                <div id="title" style="font-weight: 600; color: var(--ui-text); font-size: 15px;"><span data-icon="document-text"></span> 协作文档</div>
                 <div id="collab-users">
                     <span class="online-count" id="online-count">1 人在线</span>
                     <div id="user-avatars" style="display: flex; gap: -8px;"></div>
@@ -114,8 +107,8 @@
             </div>
            <div style="display: flex; align-items: center;">
     <span id="status">准备就绪</span>
-    <button id="share-btn" class="btn" onclick="showShareDialog()" style="margin-right:10px; background:#52c41a;">🔗 分享协作</button>
-    <button id="save-btn" class="btn" onclick="saveFile()" style="display:none;">💾 保存</button>
+    <button id="share-btn" class="btn btn-secondary btn-sm" onclick="showShareDialog()" style="margin-right:10px;"><span data-icon="link"></span> 分享协作</button>
+    <button id="save-btn" class="btn btn-primary btn-sm" onclick="saveFile()" style="display:none;"><span data-icon="save"></span> 保存</button>
 </div>
         </div>
         <div id="sheet-container"></div>
@@ -125,17 +118,17 @@
         <div id="ppt-container">
             <div id="ppt-slides"></div>
             <div class="ppt-nav" id="ppt-nav" style="display:none;">
-                <button onclick="prevSlide()">◀</button>
+                <button onclick="prevSlide()"><span data-icon="chevron-left"></span></button>
                 <span id="slide-info">1 / 1</span>
-                <button onclick="nextSlide()">▶</button>
-                <button onclick="toggleFullscreen()">⛶</button>
+                <button onclick="nextSlide()"><span data-icon="chevron-right"></span></button>
+                <button onclick="toggleFullscreen()"><span data-icon="arrows-expand"></span></button>
             </div>
         </div>
 
         <!-- 分享协作对话框 -->
 <div id="share-modal" class="share-modal" onclick="if(event.target===this)closeShareDialog()">
     <div class="share-dialog">
-        <h3>🔗 分享协作链接</h3>
+        <h3><span data-icon="link"></span> 分享协作链接</h3>
         <div id="share-step1">
             <label style="display:block;margin-bottom:8px;font-weight:500;">访客昵称前缀（可选）</label>
             <input type="text" id="guest-prefix" class="share-input" placeholder="如：访客、Guest" value="访客">
@@ -143,15 +136,15 @@
             <input type="number" id="share-expire" class="share-input" value="24" min="1" max="168">
             <div class="share-btn-row">
                 <button class="btn btn-secondary" onclick="closeShareDialog()">取消</button>
-                <button class="btn" onclick="generateShareLink()">生成链接</button>
+                <button class="btn btn-primary" onclick="generateShareLink()">生成链接</button>
             </div>
         </div>
         <div id="share-step2" style="display:none;">
-            <p style="color:#52c41a;font-weight:500;">✅ 链接已生成！</p>
+            <p style="color:var(--ui-success);font-weight:500;"><span data-icon="check-circle"></span> 链接已生成！</p>
             <div class="share-link-box" id="share-link-display"></div>
             <div class="share-btn-row">
                 <button class="btn btn-secondary" onclick="closeShareDialog()">关闭</button>
-                <button class="btn" onclick="copyShareLink()">📋 复制链接</button>
+                <button class="btn btn-primary" onclick="copyShareLink()"><span data-icon="duplicate"></span> 复制链接</button>
             </div>
         </div>
     </div>
@@ -171,9 +164,10 @@
     <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
     <!-- Socket.IO 客户端 -->
     <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <script src="icons.js"></script>
 
     <script>
-        // ==================== 全局变量 ====================
+        // 全局变量
         var currentFilePath = '';
         var authToken = '';
         var baseUrl = '';
@@ -192,7 +186,7 @@
         var userColors = ['#ff6b6b', '#4ecdc4', '#45b7d1', '#96ceb4', '#ffeaa7', '#dfe6e9', '#a29bfe', '#fd79a8'];
         var isGuest = false;  // 添加这行
 
-        // ==================== 初始化 ====================
+        // 初始化
        window.onload = function() {
     const params = new URLSearchParams(window.location.search);
     currentFilePath = params.get('path');
@@ -216,7 +210,7 @@
     userColor = userColors[Math.abs(hashCode(currentUser)) % userColors.length];
 
     if (!currentFilePath || !authToken) {
-        alert("❌ 参数缺失");
+        alert("参数缺失");
         return;
     }
 
@@ -224,18 +218,18 @@
             const ext = currentFilePath.split('.').pop().toLowerCase();
             if (ext === 'xlsx' || ext === 'xls') {
                 fileType = 'excel';
-                document.getElementById('title').innerHTML = '📊 协作表格';
+                document.getElementById('title').innerHTML = iconSvg('table') + ' 协作表格';
                 document.getElementById('sheet-container').style.display = 'block';
                 document.getElementById('save-btn').style.display = 'inline-block';
             } else if (ext === 'docx' || ext === 'doc') {
                 fileType = 'word';
-                document.getElementById('title').innerHTML = '📄 协作文档';
+                document.getElementById('title').innerHTML = iconSvg('document-text') + ' 协作文档';
                 document.getElementById('word-container').style.display = 'block';
                 document.getElementById('save-btn').style.display = 'inline-block';
                 initQuill();
             } else if (ext === 'pptx' || ext === 'ppt') {
                 fileType = 'ppt';
-                document.getElementById('title').innerHTML = '📽️ 演示文稿';
+                document.getElementById('title').innerHTML = iconSvg('presentation') + ' 演示文稿';
                 document.getElementById('ppt-container').style.display = 'block';
             }
 
@@ -253,7 +247,7 @@
             return 'doc_' + Math.abs(hash).toString(16);
         }
 
-        // ==================== Socket.IO 协作 ====================
+        // Socket.IO 协作
        function initSocket() {
     // 代理模式下，Socket.IO 需要连接到当前页面的 origin，并通过代理路径转发
     let socketUrl = window.location.origin;
@@ -265,8 +259,6 @@
         socketPath = baseUrl + '/socket.io';
     }
 
-    console.log('[协作] 连接到:', socketUrl, '路径:', socketPath);
-
     socket = io(socketUrl, {
         transports: ['polling', 'websocket'],  // 先用 polling，再升级到 websocket
         path: socketPath,
@@ -276,31 +268,26 @@
     });
 
     socket.on('connect', () => {
-        console.log('[协作] 已连接, socket id:', socket.id);
         socket.emit('join_doc', {
             doc_id: docId,
         username: currentUser,
         avatar: currentUserAvatar });
-        setStatus('🟢 已连接', 'green');
+        setStatus('已连接', 'green');
     });
 
     socket.on('disconnect', (reason) => {
-        console.log('[协作] 断开连接:', reason);
-        setStatus('🔴 已断开', 'red');
+        setStatus('已断开', 'red');
     });
 
     socket.on('connect_error', (error) => {
-        console.log('[协作] 连接错误:', error.message);
-        setStatus('⚠️ 连接失败', 'red');
+        setStatus('连接失败', 'red');
     });
 
     socket.on('users_update', (data) => {
-        console.log('[协作] 在线用户:', data.users);
         updateUserDisplay(data.users, data.count);
     });
 
     socket.on('doc_change', (data) => {
-        console.log('[协作] 收到变更来自:', data.username);
         applyRemoteChange(data.change, data.username);
     });
 
@@ -349,7 +336,7 @@
         container.appendChild(more);
     }
 }
-        // ==================== Quill 编辑器 (Word) ====================
+        // Quill 编辑器 (Word)
         function initQuill() {
             quill = new Quill('#word-editor', {
                 theme: 'snow',
@@ -419,7 +406,7 @@
             // 为远程光标事件预留的回调。
         }
 
-        // ==================== 文件加载/保存 ====================
+        // 文件加载/保存
         async function loadFile() {
             setStatus("正在下载...", "blue");
             try {
@@ -480,7 +467,7 @@
                         }
                     }
                 });
-                setStatus("✅ 已加载", "green");
+                setStatus("已加载", "green");
             });
         }
 
@@ -490,7 +477,7 @@
 
             const result = await mammoth.convertToHtml({ arrayBuffer });
             quill.root.innerHTML = result.value;
-            setStatus("✅ 已加载", "green");
+            setStatus("已加载", "green");
         }
 
         async function loadPPT(response) {
@@ -523,7 +510,7 @@
 
                 document.getElementById('ppt-nav').style.display = 'flex';
                 updateSlideInfo();
-                setStatus(`✅ 共 ${totalSlides} 页`, "green");
+                setStatus(`共 ${totalSlides} 页`, "green");
             } catch (e) {
                 document.getElementById('ppt-slides').innerHTML = `<div style="color:#fff;text-align:center;padding:50px;">预览失败: ${e.message}</div>`;
             }
@@ -563,7 +550,7 @@ const res = await fetch(`${baseUrl}${apiUrl}`, {
 
                 const result = await res.json();
                 if (result.success) {
-                    setStatus("✅ 已保存 " + new Date().toLocaleTimeString(), "green");
+                    setStatus("已保存 " + new Date().toLocaleTimeString(), "green");
                 } else {
                     throw new Error(result.error);
                 }
@@ -572,7 +559,7 @@ const res = await fetch(`${baseUrl}${apiUrl}`, {
                 setStatus("保存失败", "red");
             } finally {
                 btn.disabled = false;
-                btn.textContent = "💾 保存";
+                btn.innerHTML = iconSvg('save') + ' 保存';
             }
         }
 
@@ -608,8 +595,9 @@ const res = await fetch(`${baseUrl}${apiUrl}`, {
 
         function setStatus(text, color) {
             const el = document.getElementById('status');
-            el.textContent = text;
-            el.style.color = color === 'red' ? '#ff4d4f' : (color === 'green' ? '#52c41a' : '#1890ff');
+            el.innerHTML = iconSvg('dot');
+            el.append(' ' + text);
+            el.style.color = color === 'red' ? '#dc2626' : (color === 'green' ? '#16a34a' : '#2563eb');
         }
 
         // 键盘快捷键
@@ -629,7 +617,7 @@ const res = await fetch(`${baseUrl}${apiUrl}`, {
             if (socket) socket.emit('leave_doc', { doc_id: docId });
         });
 
-        // ==================== 分享协作功能 ====================
+        // 分享协作功能
 var generatedShareLink = '';
 
 function showShareDialog() {
@@ -676,7 +664,7 @@ async function generateShareLink() {
 
 function copyShareLink() {
     navigator.clipboard.writeText(generatedShareLink).then(() => {
-        alert('✅ 链接已复制到剪贴板！');
+        alert('链接已复制到剪贴板！');
     }).catch(() => {
         prompt('请手动复制:', generatedShareLink);
     });

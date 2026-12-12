@@ -345,7 +345,7 @@
 </head>
 <body>
     <div class="header">
-        <h1>📝 文档协作</h1>
+        <h1><span data-icon="pencil-alt"></span> 文档协作</h1>
         <div class="user-info">
             <span id="currentUser"></span>
             <span class="status" id="connectionStatus">离线</span>
@@ -385,7 +385,7 @@
         
         <div class="sidebar">
             <div class="sidebar-section">
-                <h3>📋 会话信息</h3>
+                <h3><span data-icon="clipboard-list"></span> 会话信息</h3>
                 <div id="sessionInfo">
                     <p><strong>文档:</strong> <span id="docName">-</span></p>
                     <p><strong>创建者:</strong> <span id="creatorName">-</span></p>
@@ -395,14 +395,14 @@
             </div>
             
             <div class="sidebar-section">
-                <h3>👥 参与者 (<span id="participantCount2">0</span>)</h3>
+                <h3><span data-icon="users"></span> 参与者 (<span id="participantCount2">0</span>)</h3>
                 <div class="participant-list" id="participantList">
                     <p style="color: #666; font-size: 12px;">暂无参与者</p>
                 </div>
             </div>
             
             <div class="sidebar-section">
-                <h3>💬 实时消息</h3>
+                <h3><span data-icon="chat"></span> 实时消息</h3>
                 <div id="messageLog" style="max-height: 150px; overflow-y: auto; font-size: 12px;">
                     <p style="color: #666;">等待连接...</p>
                 </div>
@@ -441,6 +441,7 @@
         </div>
     </div>
 
+    <script src="icons.js"></script>
     <script>
         let socket = null;
         let sessionToken = null;
@@ -582,7 +583,6 @@
             socket = io();
             
             socket.on('connect', function() {
-                console.log('WebSocket已连接');
                 document.getElementById('connectionStatus').textContent = '在线';
                 document.getElementById('connectionStatus').className = 'status online';
                 isConnected = true;
@@ -595,7 +595,6 @@
             });
             
             socket.on('disconnect', function() {
-                console.log('WebSocket已断开');
                 document.getElementById('connectionStatus').textContent = '离线';
                 document.getElementById('connectionStatus').className = 'status offline';
                 isConnected = false;
@@ -724,7 +723,7 @@
             officeOptions.innerHTML = `
                 <div style="text-align: center; padding: 40px 20px;">
                     <div style="margin-bottom: 30px;">
-                        <h3 style="color: #333; margin-bottom: 10px;">📄 Office 文档编辑</h3>
+                        <h3 style="color: #333; margin-bottom: 10px;">${iconSvg('document-text')} Office 文档编辑</h3>
                         <p style="color: #666; margin-bottom: 20px;">
                             检测到 ${fileExt.toUpperCase()} 格式的文档，您可以选择以下编辑方式：
                         </p>
@@ -733,7 +732,7 @@
                     <div style="display: flex; gap: 20px; justify-content: center; flex-wrap: wrap;">
                         <div style="border: 2px solid #007bff; border-radius: 8px; padding: 20px; text-align: center; cursor: pointer; min-width: 200px;" 
                              onclick="openOnlyOfficeEditor('edit')">
-                            <div style="font-size: 48px; margin-bottom: 10px;">✏️</div>
+                            <div style="font-size: 48px; margin-bottom: 10px; color: #007bff;">${iconSvg('pencil')}</div>
                             <h4 style="margin: 0 0 10px 0; color: #007bff;">OnlyOffice 编辑</h4>
                             <p style="margin: 0; color: #666; font-size: 14px;">
                                 使用专业的 Office 编辑器<br>
@@ -743,7 +742,7 @@
                         
                         <div style="border: 2px solid #28a745; border-radius: 8px; padding: 20px; text-align: center; cursor: pointer; min-width: 200px;" 
                              onclick="openOnlyOfficeEditor('view')">
-                            <div style="font-size: 48px; margin-bottom: 10px;">👁️</div>
+                            <div style="font-size: 48px; margin-bottom: 10px; color: #28a745;">${iconSvg('eye')}</div>
                             <h4 style="margin: 0 0 10px 0; color: #28a745;">OnlyOffice 预览</h4>
                             <p style="margin: 0; color: #666; font-size: 14px;">
                                 仅查看文档内容<br>
@@ -753,7 +752,7 @@
                         
                         <div style="border: 2px solid #6c757d; border-radius: 8px; padding: 20px; text-align: center; cursor: pointer; min-width: 200px;" 
                              onclick="downloadOfficeFile()">
-                            <div style="font-size: 48px; margin-bottom: 10px;">⬇️</div>
+                            <div style="font-size: 48px; margin-bottom: 10px; color: #6c757d;">${iconSvg('download')}</div>
                             <h4 style="margin: 0 0 10px 0; color: #6c757d;">下载文件</h4>
                             <p style="margin: 0; color: #666; font-size: 14px;">
                                 下载到本地<br>
@@ -764,7 +763,7 @@
                     
                     <div style="margin-top: 30px; padding: 15px; background: #f8f9fa; border-radius: 6px;">
                         <p style="margin: 0; color: #666; font-size: 14px;">
-                            💡 <strong>提示：</strong>OnlyOffice 编辑器提供完整的 Office 功能，包括格式化、图表、公式等。
+                            ${iconSvg('lightbulb')} <strong>提示：</strong>OnlyOffice 编辑器提供完整的 Office 功能，包括格式化、图表、公式等。
                         </p>
                     </div>
                 </div>
@@ -859,7 +858,7 @@
                 
                 if (binaryFileTypes.includes(fileExt)) {
                     // 对于其他二进制文件，显示提示信息
-                    document.getElementById('editor').value = `⚠️ 不支持的文件类型\n\n文件名: ${sessionInfo.file_name}\n文件类型: ${fileExt.toUpperCase()}\n\n此文件类型不支持在文本编辑器中直接编辑。\n\n建议:\n1. 使用 OnlyOffice 编辑器进行编辑\n2. 或者转换为文本格式后再进行协作编辑`;
+                    document.getElementById('editor').value = `不支持的文件类型\n\n文件名: ${sessionInfo.file_name}\n文件类型: ${fileExt.toUpperCase()}\n\n此文件类型不支持在文本编辑器中直接编辑。\n\n建议:\n1. 使用 OnlyOffice 编辑器进行编辑\n2. 或者转换为文本格式后再进行协作编辑`;
                     document.getElementById('editor').disabled = true;
                     addMessage(`文件类型 ${fileExt.toUpperCase()} 不支持文本编辑`);
                     return;
@@ -874,7 +873,6 @@
                 if (response.ok) {
                     // 对于文本文件，直接读取响应内容
                     const contentType = response.headers.get('content-type');
-                    console.log('响应Content-Type:', contentType);
                     
                     // 检查是否是文本类型文件
                     if (contentType && (contentType.includes('text/') || contentType.includes('application/json') || contentType.includes('application/javascript'))) {
@@ -906,27 +904,27 @@
                                 addMessage('文档加载成功');
                             } else {
                                 // 可能是二进制文件
-                                document.getElementById('editor').value = `⚠️ 不支持的文件类型\n\n文件名: ${sessionInfo.file_name}\n文件类型: ${fileExt.toUpperCase()}\n\n此文件类型不支持在文本编辑器中直接编辑。\n\n建议:\n1. 使用 OnlyOffice 编辑器进行编辑\n2. 或者转换为文本格式后再进行协作编辑`;
+                                document.getElementById('editor').value = `不支持的文件类型\n\n文件名: ${sessionInfo.file_name}\n文件类型: ${fileExt.toUpperCase()}\n\n此文件类型不支持在文本编辑器中直接编辑。\n\n建议:\n1. 使用 OnlyOffice 编辑器进行编辑\n2. 或者转换为文本格式后再进行协作编辑`;
                                 document.getElementById('editor').disabled = true;
                                 addMessage(`文件类型 ${fileExt.toUpperCase()} 不支持文本编辑`);
                             }
                         } catch (textError) {
                             console.error('读取文本内容失败:', textError);
-                            document.getElementById('editor').value = '❌ 无法读取文档内容\n\n此文件可能不是纯文本格式，或者文件已损坏。';
+                            document.getElementById('editor').value = '无法读取文档内容\n\n此文件可能不是纯文本格式，或者文件已损坏。';
                             document.getElementById('editor').disabled = true;
                             addMessage('文档读取失败');
                         }
                     }
                 } else {
                     console.error('加载文档失败:', response.status, response.statusText);
-                    document.getElementById('editor').value = `❌ 加载文档失败\n\n错误代码: ${response.status}\n错误信息: ${response.statusText}\n\n请检查文件是否存在，或者联系管理员。`;
+                    document.getElementById('editor').value = `加载文档失败\n\n错误代码: ${response.status}\n错误信息: ${response.statusText}\n\n请检查文件是否存在，或者联系管理员。`;
                     document.getElementById('editor').disabled = true;
                     addMessage(`加载文档失败: ${response.status}`);
                 }
                 
             } catch (error) {
                 console.error('加载文档内容失败:', error);
-                document.getElementById('editor').value = `❌ 加载文档失败\n\n错误信息: ${error.message}\n\n请检查网络连接，或者联系管理员。`;
+                document.getElementById('editor').value = `加载文档失败\n\n错误信息: ${error.message}\n\n请检查网络连接，或者联系管理员。`;
                 document.getElementById('editor').disabled = true;
                 addMessage(`加载文档失败: ${error.message}`);
             }
@@ -1073,7 +1071,6 @@
         }
         
         function showRemoteCursor(data) {
-            console.log('远程光标:', data);
         }
         
         // 编辑器内容变化时发送更新

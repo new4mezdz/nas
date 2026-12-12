@@ -12,27 +12,21 @@ const pwFromUrl = getQueryParam('pw');
 let quill = null; // 全局变量
 
 function loadFileContentAndStartCollab(file, path, token) {
-  console.log('开始加载文件内容:', file, path);
   fetch(`/api/collab/load?file=${encodeURIComponent(file)}&path=${encodeURIComponent(path)}`)
     .then(res => {
-      console.log('API响应状态:', res.status, res.statusText);
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}: ${res.statusText}`);
       }
       return res.text(); // 先获取文本内容
     })
     .then(text => {
-      console.log('API响应文本长度:', text.length);
-      console.log('API响应文本前100字符:', text.substring(0, 100));
       
       try {
         const data = JSON.parse(text);
-        console.log('JSON解析成功:', data);
         
         let initialContent = '';
         if (data.success && data.content) {
           initialContent = data.content;
-          console.log('文件内容长度:', initialContent.length);
         } else {
           console.error('API返回失败:', data.error);
           alert('加载文件失败: ' + (data.error || '未知错误'));
@@ -55,7 +49,6 @@ function startCollab(file, path, token, initialContent) {
   document.getElementById('fileName').textContent = decodeURIComponent(file || '');
   
   // 使用纯Quill编辑器，不依赖Yjs和WebSocket
-  console.log('使用本地编辑模式');
   
   // 初始化Quill编辑器
   quill = new Quill('#editor', {
