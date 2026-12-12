@@ -1,5 +1,3 @@
-# sockets/__init__.py
-# -*- coding: utf-8 -*-
 """
 WebSocket 事件模块
 """

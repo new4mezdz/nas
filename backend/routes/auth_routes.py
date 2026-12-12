@@ -1,4 +1,4 @@
-# routes/auth_routes.py
+import logging
 import secrets
 import requests
 from datetime import datetime, timedelta
@@ -10,31 +10,21 @@ import time
 import tarfile
 import io
 from common import get_db
+from config import runtime_config
 import sys
 import threading
 
+logger = logging.getLogger(__name__)
+
 auth_bp = Blueprint('auth', __name__)
-
-# 外部依赖
-_ctx = {
-    'THIS_NODE_ID': None,
-    'NAS_CENTER_API_URL': None,
-    'NAS_SHARED_SECRET': None,
-}
-
-
-def init_auth_routes(this_node_id, center_api_url, shared_secret):
-    _ctx['THIS_NODE_ID'] = this_node_id
-    _ctx['NAS_CENTER_API_URL'] = center_api_url
-    _ctx['NAS_SHARED_SECRET'] = shared_secret
 
 
 @auth_bp.route('/desktop')
 def desktop_page():
     """管理端跳转入口 - 显示桌面页面"""
     if not hasattr(g, 'user') or not g.user:
-        print("❌ 未登录或 session 已失效")
-        return redirect(f'http://127.0.0.1:8080/login?redirect=client&node_id={_ctx["THIS_NODE_ID"]}')
+        logger.error("未登录或 session 已失效")
+        return redirect(f'{runtime_config.nas_center_api_url}/login.html?redirect=client&node_id={runtime_config.this_node_id}')
 
     static_folder = current_app.static_folder or 'static'
     response = make_response(send_from_directory(static_folder, "desktop.html"))
@@ -85,7 +75,7 @@ def get_current_user():
             return jsonify({'user': None}), 401
 
     except Exception as e:
-        print(f"获取用户信息错误: {e}")
+        logger.warning(f"获取用户信息错误: {e}")
         return jsonify({'user': None}), 401
 
 
@@ -144,17 +134,17 @@ def verify_access_token_proxy():
     """转发令牌验证请求到管理端"""
     try:
         response = requests.post(
-            f"{_ctx['NAS_CENTER_API_URL']}/api/verify-access-token",
+            f"{runtime_config.nas_center_api_url}/api/verify-access-token",
             json=request.json,
             timeout=10
         )
         return jsonify(response.json()), response.status_code
     except Exception as e:
-        print(f"[ERROR] 转发失败: {e}")
+        logger.error(f"转发失败: {e}")
         return jsonify({'success': False, 'error': str(e)}), 500
 
 
-# ============ 客户端同步接口 ============
+# 客户端同步接口
 import os
 import tarfile
 import io
@@ -186,7 +176,7 @@ def should_exclude(name):
 @auth_bp.route('/api/client-files', methods=['GET'])
 def list_client_files():
     """列出客户端目录下的文件（供管理端选择性同步使用）"""
-    if request.headers.get('X-NAS-Secret') != _ctx['NAS_SHARED_SECRET']:
+    if request.headers.get('X-NAS-Secret') != runtime_config.nas_shared_secret:
         return jsonify({'error': '认证失败'}), 401
 
     try:
@@ -217,7 +207,7 @@ def list_client_files():
 @auth_bp.route('/api/export-client', methods=['GET'])
 def export_client():
     """导出客户端代码包（供管理端拉取）"""
-    if request.headers.get('X-NAS-Secret') != _ctx['NAS_SHARED_SECRET']:
+    if request.headers.get('X-NAS-Secret') != runtime_config.nas_shared_secret:
         return jsonify({'error': '认证失败'}), 401
 
     try:
@@ -261,7 +251,7 @@ def export_client():
 @auth_bp.route('/api/receive-update', methods=['POST'])
 def receive_update():
     """接收并应用客户端更新"""
-    if request.headers.get('X-NAS-Secret') != _ctx['NAS_SHARED_SECRET']:
+    if request.headers.get('X-NAS-Secret') != runtime_config.nas_shared_secret:
         return jsonify({'error': '认证失败'}), 401
 
     try:
@@ -291,7 +281,7 @@ def receive_update():
                 else:
                     shutil.copy2(src, dst)
 
-            print(f"[UPDATE] 已备份到 {backup_dir}")
+            logger.info(f"[UPDATE] 已备份到 {backup_dir}")
 
         # 解压覆盖
         with tarfile.open(fileobj=pkg.stream, mode='r:gz') as tar:
@@ -300,12 +290,12 @@ def receive_update():
                     return jsonify({'error': '非法的文件路径'}), 400
             tar.extractall(backend_dir)
 
-        print(f"[UPDATE] 客户端更新完成")
+        logger.info(f"[UPDATE] 客户端更新完成")
 
         if auto_restart:
             def delayed_restart():
                 time.sleep(2)  # 等待响应发送完成
-                print("[UPDATE] 正在重启服务...")
+                logger.info("[UPDATE] 正在重启服务...")
                 os.execl(sys.executable, sys.executable, *sys.argv)
 
             restart_thread = threading.Thread(target=delayed_restart, daemon=True)

@@ -1,6 +1,11 @@
+import logging
 import time
 
 import requests
+
+from config import OHM_PORT
+
+logger = logging.getLogger(__name__)
 
 
 class HardwareMonitor:
@@ -30,7 +35,7 @@ class HardwareMonitor:
 
             return result
         except Exception as e:
-            print(f"[ERROR] 获取硬件数据失败: {e}")
+            logger.error(f"获取硬件数据失败: {e}")
             return self._cache
 
     def _parse_ohm_data(self, data):
@@ -89,4 +94,4 @@ class HardwareMonitor:
         return readings
 
 
-hardware_monitor = HardwareMonitor()
+hardware_monitor = HardwareMonitor(f'http://localhost:{OHM_PORT}')

@@ -1,9 +1,10 @@
-# routes/setup_routes.py
 import os
 import sys
 import socket
 import threading
 from flask import Blueprint, request, jsonify, current_app, make_response, send_from_directory
+
+from config import FLASK_PORT
 
 setup_bp = Blueprint('setup', __name__)
 
@@ -11,14 +12,12 @@ setup_bp = Blueprint('setup', __name__)
 _ctx = {
     'save_node_config': None,
     'load_node_config': None,
-    'FLASK_PORT': 5000,
 }
 
 
-def init_setup_routes(save_node_config, load_node_config, flask_port):
+def init_setup_routes(save_node_config, load_node_config):
     _ctx['save_node_config'] = save_node_config
     _ctx['load_node_config'] = load_node_config
-    _ctx['FLASK_PORT'] = flask_port
 
 
 @setup_bp.route('/')
@@ -44,7 +43,7 @@ def save_setup():
         node_id = data.get('node_id')
         shared_secret = data.get('shared_secret')
         local_ip = data.get('ip')
-        local_port = data.get('port', _ctx['FLASK_PORT'])
+        local_port = data.get('port', FLASK_PORT)
 
         # 自动获取 IP
         if not local_ip:
@@ -104,7 +103,7 @@ def restart_service():
         </head>
         <body class="bg-gradient-to-br from-purple-500 to-purple-700 min-h-screen flex items-center justify-center">
             <div class="bg-white rounded-2xl shadow-2xl p-12 text-center">
-                <div class="text-6xl mb-4">🔄</div>
+                <div class="text-6xl mb-4 text-purple-600"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg></div>
                 <h1 class="text-2xl font-bold text-gray-800 mb-4">正在重启服务...</h1>
                 <p class="text-gray-600 mb-4">请稍候,页面将自动跳转</p>
                 <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto"></div>

@@ -1,4 +1,3 @@
-# routes/pool_routes.py
 import os
 from flask import Blueprint, request, jsonify, send_file
 
@@ -44,7 +43,7 @@ def _check_encryption_access(encryption_manager, volume):
     return True, None, None
 
 
-# ========== 存储池管理 ==========
+# 存储池管理
 
 @pool_bp.route('/status', methods=['GET'])
 @permission_required('readonly')
@@ -142,7 +141,7 @@ def api_pool_rebuild():
         return jsonify({"error": str(e)}), 500
 
 
-# ========== 磁盘管理 ==========
+# 磁盘管理
 
 @pool_bp.route('/disk/add', methods=['POST'])
 @permission_required('fullcontrol')
@@ -198,7 +197,7 @@ def api_pool_remove_disk():
         return jsonify({"error": str(e)}), 500
 
 
-# ========== 逻辑卷管理 ==========
+# 逻辑卷管理
 
 @pool_bp.route('/volumes', methods=['GET'])
 @permission_required('readonly')
@@ -225,7 +224,7 @@ def api_pool_volume_create():
         data = request.json
         name = data.get('name')
         display_name = data.get('display_name')
-        icon = data.get('icon', '📁')
+        icon = data.get('icon', 'folder')
         strategy = data.get('strategy', 'largest_free')
 
         if not name or not display_name:
@@ -268,7 +267,7 @@ def api_pool_volume_delete(name):
         return jsonify({"error": str(e)}), 500
 
 
-# ========== 文件操作 ==========
+# 文件操作
 
 @pool_bp.route('/list', methods=['GET'])
 @permission_required('readonly')
@@ -430,7 +429,7 @@ def api_pool_mkdir():
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
-# ========== 加密相关 ==========
+# 加密相关
 
 @pool_bp.route('/encryption/status', methods=['GET'])
 @permission_required('readonly')

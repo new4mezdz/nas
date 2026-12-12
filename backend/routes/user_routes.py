@@ -1,4 +1,3 @@
-# routes/user_routes.py
 from flask import Blueprint, request, jsonify, g
 from datetime import datetime
 from common import get_db
@@ -16,7 +15,7 @@ def _file_list_item(row, timestamp_column):
     }
 
 
-# ========== 收藏夹 API ==========
+# 收藏夹 API
 
 @user_bp.route('/favorites', methods=['GET'])
 def get_favorites():
@@ -93,7 +92,7 @@ def check_is_favorite():
     return jsonify({'is_favorite': bool(row)})
 
 
-# ========== 最近访问 API ==========
+# 最近访问 API
 
 @user_bp.route('/recent', methods=['GET'])
 def get_recent():

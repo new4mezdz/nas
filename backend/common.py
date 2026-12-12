@@ -1,9 +1,12 @@
+import logging
 import os
 import sqlite3
 from functools import wraps
 from flask import request, jsonify, g, current_app
 import jwt
 import subprocess
+
+logger = logging.getLogger(__name__)
 
 DATABASE = os.path.join(os.path.dirname(__file__), 'nas.db')
 
@@ -63,29 +66,29 @@ def is_path_allowed(path):
 
 def get_base_dir_for_path(path):
     """按盘符前缀或文件位置查找根目录，找不到时取首个可用盘符。"""
-    print(f"[DEBUG] get_base_dir_for_path 输入路径: {path}")
+    logger.debug(f"get_base_dir_for_path 输入路径: {path}")
 
     if not path:
-        print("[DEBUG] 路径为空，返回第一个可用盘符")
+        logger.debug("路径为空，返回第一个可用盘符")
         available = get_available_drives()
         return available[0] if available else None
 
     # EC 卷由虚拟文件系统处理，没有对应的物理盘符。
     normalized_path_check = path.replace("\\", "/").strip("/")
     if normalized_path_check == "ec_volume" or normalized_path_check.startswith("ec_volume/"):
-        print("[DEBUG] 路径识别为 EC 卷，跳过物理盘查找。")
+        logger.debug("路径识别为 EC 卷，跳过物理盘查找。")
         return None
 
     # 标准化路径格式，统一使用正斜杠
     normalized_path = os.path.normpath(path).replace('\\', '/')
-    print(f"[DEBUG] 标准化后路径: {normalized_path}")
+    logger.debug(f"标准化后路径: {normalized_path}")
 
     # 方法1：检查路径是否已经包含完整的盘符前缀
     for base_dir in BASE_DIRS:
         base_normalized = base_dir.replace('\\', '/')
         if normalized_path.startswith(base_normalized):
             if os.path.exists(base_dir):
-                print(f"[DEBUG] 方法1匹配: {base_dir}")
+                logger.debug(f"方法1匹配: {base_dir}")
                 return base_dir
 
     # 方法2：尝试在所有可用盘符中查找文件
@@ -98,41 +101,41 @@ def get_base_dir_for_path(path):
         test_path = os.path.join(base_dir, test_relative)
         test_path_normalized = os.path.normpath(test_path)
 
-        print(f"[DEBUG] 方法2测试路径: {test_path_normalized}")
+        logger.debug(f"方法2测试路径: {test_path_normalized}")
 
         if os.path.exists(test_path_normalized):
-            print(f"[DEBUG] 方法2找到文件: {base_dir}")
+            logger.debug(f"方法2找到文件: {base_dir}")
             return base_dir
 
     available_drives = get_available_drives()
     if available_drives:
         default_drive = available_drives[0]
-        print(f"[DEBUG] 使用默认盘符: {default_drive}")
+        logger.debug(f"使用默认盘符: {default_drive}")
         return default_drive
 
-    print("[DEBUG] 无法找到合适的base_dir")
+    logger.debug("无法找到合适的base_dir")
     return None
 
 
 def get_actual_file_path(path):
     """解析文件路径。EC 卷返回逻辑路径，物理文件返回本地路径。"""
-    print(f"[DEBUG] get_actual_file_path 输入: {path}")
+    logger.debug(f"get_actual_file_path 输入: {path}")
 
     normalized_path_check = path.replace("\\", "/").strip("/")
     if normalized_path_check == "ec_volume" or normalized_path_check.startswith("ec_volume/"):
-        print("[DEBUG] 路径识别为 EC 卷逻辑路径。")
+        logger.debug("路径识别为 EC 卷逻辑路径。")
         return normalized_path_check
 
     # 如果路径已经存在，直接返回
     if os.path.exists(path):
         result = os.path.abspath(path)
-        print(f"[DEBUG] 路径直接存在: {result}")
+        logger.debug(f"路径直接存在: {result}")
         return result
 
     # 获取base_dir并构建完整路径
     base_dir = get_base_dir_for_path(path)
     if not base_dir:
-        print("[DEBUG] 无法获取base_dir")
+        logger.debug("无法获取base_dir")
         return None
 
     # 移除路径中的base_dir前缀（如果存在）
@@ -149,8 +152,8 @@ def get_actual_file_path(path):
     final_path = os.path.join(base_dir, clean_path)
     final_path = os.path.normpath(final_path)
 
-    print(f"[DEBUG] 构建的最终路径: {final_path}")
-    print(f"[DEBUG] 路径是否存在: {os.path.exists(final_path)}")
+    logger.debug(f"构建的最终路径: {final_path}")
+    logger.debug(f"路径是否存在: {os.path.exists(final_path)}")
 
     return final_path
 

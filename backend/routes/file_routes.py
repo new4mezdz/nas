@@ -1,5 +1,4 @@
-# routes/file_routes.py
-# -*- coding: utf-8 -*-
+import logging
 import os
 import io
 import json
@@ -11,10 +10,13 @@ import mimetypes
 from flask import Blueprint, request, jsonify, send_file
 
 from common import (
-    get_db, get_available_drives, get_actual_file_path,
+    get_available_drives, get_actual_file_path,
     is_path_allowed, get_base_dir_for_path, _is_ec_volume
 )
+from config import runtime_config
 from permission_decorator import permission_required
+
+logger = logging.getLogger(__name__)
 
 file_bp = Blueprint('file', __name__)
 
@@ -58,7 +60,7 @@ def _parse_pool_path(path: str):
         return parts[0], "/".join(parts[1:-1]), parts[-1]
 
 
-# ==================== 列表 ====================
+# 列表
 @file_bp.route('/api/list', methods=['GET'])
 @permission_required('readonly')
 def list_files():
@@ -174,7 +176,7 @@ def list_files():
             return jsonify({'error': f'读取目录失败: {str(e)}'}), 500
 
 
-# ==================== 上传 ====================
+# 上传
 @file_bp.route('/api/upload', methods=['POST'])
 @permission_required('readwrite')
 def upload_file_with_ec():
@@ -298,7 +300,7 @@ def upload_file_with_ec():
             return jsonify({'error': f'上传失败: {e}'}), 500
 
 
-# ==================== 下载 ====================
+# 下载
 @file_bp.route('/api/download', methods=['GET'])
 @permission_required('readonly')
 def api_download():
@@ -390,7 +392,7 @@ def api_download():
             return jsonify({'error': f'下载文件时出错: {e}'}), 500
 
 
-# ==================== 重命名 ====================
+# 重命名
 @file_bp.route('/api/rename', methods=['POST'])
 @permission_required('readwrite')
 def api_rename_entry():
@@ -409,7 +411,7 @@ def api_rename_entry():
     save_json = _ctx['save_json']
     Storage_pool = _ctx['Storage_pool']
 
-    # 1. EC 卷重命名
+    # EC 卷重命名
     if _is_ec_volume(path):
         try:
             logical_name = path.replace("\\", "/").strip("/")
@@ -452,7 +454,7 @@ def api_rename_entry():
         except Exception as e:
             return jsonify({"error": f"EC卷重命名失败: {str(e)}"}), 500
 
-    # 2. 空间池卷重命名
+    # 空间池卷重命名
     elif _is_pool_volume(path):
         try:
             volume, subpath, filename = _parse_pool_path(path)
@@ -484,7 +486,7 @@ def api_rename_entry():
         except Exception as e:
             return jsonify({"error": f"池卷重命名失败: {str(e)}"}), 500
 
-    # 3. 物理盘重命名
+    # 物理盘重命名
     else:
         try:
             actual_path = get_actual_file_path(path)
@@ -508,7 +510,7 @@ def api_rename_entry():
             return jsonify({"error": f"重命名失败: {str(e)}"}), 500
 
 
-# ==================== 删除 ====================
+# 删除
 @file_bp.route('/api/delete', methods=['POST'])
 @permission_required('fullcontrol')
 def delete_entry():
@@ -523,7 +525,7 @@ def delete_entry():
     save_json = _ctx['save_json']
     Storage_pool = _ctx['Storage_pool']
 
-    # 1. EC 卷删除
+    # EC 卷删除
     if _is_ec_volume(path):
         if path.endswith('/'):
             return jsonify({"error": "EC卷暂不支持删除虚拟目录"}), 400
@@ -549,7 +551,7 @@ def delete_entry():
         else:
             return jsonify({"error": "EC卷文件不存在"}), 404
 
-    # 2. 空间池卷删除
+    # 空间池卷删除
     elif _is_pool_volume(path):
         try:
             volume, subpath, filename = _parse_pool_path(path)
@@ -559,7 +561,7 @@ def delete_entry():
         except Exception as e:
             return jsonify({"error": str(e)}), 500
 
-    # 3. 物理盘删除
+    # 物理盘删除
     else:
         actual_path = get_actual_file_path(path)
 
@@ -579,7 +581,7 @@ def delete_entry():
             return jsonify({'error': f'删除失败: {str(e)}'}), 500
 
 
-# ==================== 批量删除 ====================
+# 批量删除
 @file_bp.route('/api/batch_delete', methods=['POST'])
 @permission_required('fullcontrol')
 def batch_delete():
@@ -594,7 +596,7 @@ def batch_delete():
 
     for path in paths:
         try:
-            # 1. EC卷
+            # EC卷
             if _is_ec_volume(path):
                 if path.endswith('/'):
                     errors.append(f"{path}: EC卷不支持删除目录")
@@ -619,13 +621,13 @@ def batch_delete():
                 else:
                     errors.append(f"{path}: EC卷文件不存在")
 
-            # 2. 空间池卷
+            # 空间池卷
             elif _is_pool_volume(path):
                 volume, subpath, filename = _parse_pool_path(path)
                 virtual_path = f"{volume}/{subpath}/{filename}" if subpath else f"{volume}/{filename}"
                 Storage_pool.delete_file(virtual_path)
 
-            # 3. 物理盘
+            # 物理盘
             else:
                 actual_path = path.replace('/', '\\') if os.name == 'nt' else path
                 if os.path.isfile(actual_path):
@@ -643,7 +645,7 @@ def batch_delete():
     return jsonify({"success": True})
 
 
-# ==================== 创建文件夹 ====================
+# 创建文件夹
 @file_bp.route('/api/mkdir', methods=['POST'])
 @permission_required('readwrite')
 def mkdir():
@@ -662,11 +664,11 @@ def mkdir():
     if not name:
         return jsonify({'error': '文件夹名不能为空'}), 400
 
-    # 1. EC卷
+    # EC卷
     if _is_ec_volume(parent) or _is_ec_volume(path):
         return jsonify({'success': True, 'message': '虚拟目录将在上传文件后自动体现'})
 
-    # 2. 空间池卷
+    # 空间池卷
     elif _is_pool_volume(parent) or _is_pool_volume(path):
         try:
             full_path = path if path else f"{parent}/{name}"
@@ -681,7 +683,7 @@ def mkdir():
         except Exception as e:
             return jsonify({'error': f'创建失败: {str(e)}'}), 500
 
-    # 3. 物理硬盘
+    # 物理硬盘
     else:
         try:
             if path:
@@ -707,7 +709,7 @@ def mkdir():
             return jsonify({'error': '创建失败: ' + str(e)}), 500
 
 
-# ==================== 移动 ====================
+# 移动
 @file_bp.route('/api/move', methods=['POST'])
 @permission_required('readwrite')
 def move_entry():
@@ -728,7 +730,7 @@ def move_entry():
     target_is_ec = _is_ec_volume(target_full_path)
     target_is_pool = _is_pool_volume(target_full_path)
 
-    # 1. EC 卷内部移动
+    # EC 卷内部移动
     if source_is_ec and target_is_ec:
         try:
             source_logical = source_full_path.replace("\\", "/").strip("/").split("/", 1)[-1]
@@ -767,7 +769,7 @@ def move_entry():
         except Exception as e:
             return jsonify({"error": f"EC文件移动失败: {str(e)}"}), 500
 
-    # 2. 空间池卷内部移动
+    # 空间池卷内部移动
     elif source_is_pool and target_is_pool:
         try:
             src_volume, src_subpath, src_filename = _parse_pool_path(source_full_path)
@@ -805,11 +807,11 @@ def move_entry():
         except Exception as e:
             return jsonify({"error": f"池卷文件移动失败: {str(e)}"}), 500
 
-    # 3. 跨卷移动暂不支持
+    # 跨卷移动暂不支持
     elif source_is_ec or target_is_ec or source_is_pool or target_is_pool:
         return jsonify({"error": "暂不支持跨卷类型移动，请使用复制后删除"}), 400
 
-    # 4. 物理磁盘移动
+    # 物理磁盘移动
     else:
         try:
             source_actual = get_actual_file_path(source_full_path)
@@ -836,7 +838,7 @@ def move_entry():
             return jsonify({"error": f"移动失败: {str(e)}"}), 500
 
 
-# ==================== 复制 ====================
+# 复制
 @file_bp.route('/api/copy', methods=['POST'])
 @permission_required('readwrite')
 def copy_entry():
@@ -1089,7 +1091,7 @@ def copy_entry():
             return jsonify({"error": f"复制失败: {str(e)}"}), 500
 
 
-# ==================== 预览 ====================
+# 预览
 @file_bp.route('/api/preview')
 @permission_required('readonly')
 def preview_file():
@@ -1168,7 +1170,7 @@ def preview_file():
             return jsonify({'error': f'预览失败: {e}'}), 500
 
 
-# ==================== 搜索 ====================
+# 搜索
 @file_bp.route('/api/search_global', methods=['GET'])
 @permission_required('readonly')
 def search_files_global():
@@ -1184,7 +1186,7 @@ def search_files_global():
     keyword_lower = keyword.lower()
 
     try:
-        # 1. 搜索EC卷
+        # 搜索EC卷
         ec_idx = load_json(_ctx['EC_IDX_PATH'], {})
         for file_key, meta in ec_idx.items():
             file_name = file_key.split('/')[-1]
@@ -1201,7 +1203,7 @@ def search_files_global():
                 if len(results) >= max_results:
                     break
 
-        # 2. 搜索物理磁盘
+        # 搜索物理磁盘
         available_drives = get_available_drives()
         for drive in available_drives:
             if len(results) >= max_results:
@@ -1263,7 +1265,7 @@ def search_files_global():
 
     except Exception as e:
         return jsonify({'error': f'搜索失败: {str(e)}'}), 500
-# ==================== 预览会话管理 ====================
+# 预览会话管理
 import secrets
 import tempfile
 from datetime import datetime, timedelta
@@ -1283,7 +1285,7 @@ def create_preview_session():
         if not file_path:
             return jsonify({'error': '缺少文件路径'}), 400
 
-        print(f"[DEBUG] 创建预览会话请求: {file_path}")
+        logger.debug(f"创建预览会话请求: {file_path}")
 
         load_json = _ctx['load_json']
         decode_from_dict = _ctx['decode_from_dict']
@@ -1293,7 +1295,7 @@ def create_preview_session():
         real_path_for_preview = None
         is_temp = False
 
-        # 1. 处理纠删码卷 (EC)
+        # 处理纠删码卷 (EC)
         if _is_ec_volume(file_path):
             try:
                 name = file_path.replace("\\", "/").strip("/").split("/", 1)[-1]
@@ -1333,10 +1335,10 @@ def create_preview_session():
                 is_temp = True
 
             except Exception as e:
-                print(f"[ERROR] EC预览还原失败: {e}")
+                logger.error(f"EC预览还原失败: {e}")
                 return jsonify({'error': f'EC文件解析失败: {str(e)}'}), 500
 
-        # 2. 处理空间池卷 (Pool)
+        # 处理空间池卷 (Pool)
         elif _is_pool_volume(file_path):
             try:
                 volume, subpath, filename = _parse_pool_path(file_path)
@@ -1349,7 +1351,7 @@ def create_preview_session():
             except Exception as e:
                 return jsonify({'error': f'池卷解析失败: {str(e)}'}), 500
 
-        # 3. 处理普通物理磁盘
+        # 处理普通物理磁盘
         else:
             real_path_for_preview = get_actual_file_path(file_path)
 
@@ -1396,7 +1398,7 @@ def create_preview_session():
         })
 
     except Exception as e:
-        print(f"[DEBUG] 创建预览会话异常: {e}")
+        logger.debug(f"创建预览会话异常: {e}")
         import traceback
         traceback.print_exc()
         return jsonify({'error': f'创建预览会话失败: {str(e)}'}), 500
@@ -1405,7 +1407,7 @@ def create_preview_session():
 @file_bp.route('/api/preview-session/<session_id>')
 def access_preview_session(session_id):
     """访问预览会话"""
-    print(f"[DEBUG] 访问预览会话: {session_id}")
+    logger.debug(f"访问预览会话: {session_id}")
 
     if session_id not in preview_sessions:
         return jsonify({'error': '预览会话不存在或已过期'}), 404
@@ -1437,26 +1439,24 @@ def access_preview_session(session_id):
 
     except ConnectionAbortedError:
         # 客户端主动断开连接，忽略此错误
-        print(f"[DEBUG] 预览会话客户端断开连接: {session_id}")
+        logger.debug(f"预览会话客户端断开连接: {session_id}")
         return '', 499  # 499 是 nginx 用的客户端关闭连接状态码
     except (BrokenPipeError, ConnectionResetError) as e:
-        print(f"[DEBUG] 预览连接异常: {e}")
+        logger.debug(f"预览连接异常: {e}")
         return '', 499
     except Exception as e:
-        print(f"[DEBUG] 预览会话文件访问失败: {e}")
+        logger.debug(f"预览会话文件访问失败: {e}")
         return jsonify({'error': '文件访问失败'}), 500
 
 
-
-# ==================== 内部接口（供管理端调用）====================
-from config import NAS_SHARED_SECRET
+# 内部接口（供管理端调用）
 
 @file_bp.route('/api/internal/upload', methods=['POST'])
 def internal_upload():
     """内部上传接口 - 供管理端跨节点池使用"""
     # 验证密钥
     secret = request.headers.get('X-NAS-Secret')
-    if secret != NAS_SHARED_SECRET:
+    if secret != runtime_config.nas_shared_secret:
         return jsonify({'error': '权限不足'}), 403
 
     uploaded_files = request.files.getlist('file')
@@ -1485,7 +1485,7 @@ def internal_upload():
 def internal_download():
     """内部下载接口 - 供管理端跨节点池使用"""
     secret = request.headers.get('X-NAS-Secret')
-    if secret != NAS_SHARED_SECRET:
+    if secret != runtime_config.nas_shared_secret:
         return jsonify({'error': '权限不足'}), 403
 
     path = request.args.get('path')
@@ -1499,7 +1499,7 @@ def internal_download():
 def internal_delete():
     """内部删除接口 - 供管理端跨节点池使用"""
     secret = request.headers.get('X-NAS-Secret')
-    if secret != NAS_SHARED_SECRET:
+    if secret != runtime_config.nas_shared_secret:
         return jsonify({'error': '权限不足'}), 403
 
     data = request.get_json()
@@ -1522,10 +1522,9 @@ def internal_delete():
 @file_bp.route('/api/disk-info', methods=['GET'])
 def api_disk_info():
     """获取指定磁盘的空间信息（供管理端调用）"""
-    from config import NAS_SHARED_SECRET
 
     secret = request.headers.get('X-NAS-Secret')
-    if secret != NAS_SHARED_SECRET:
+    if secret != runtime_config.nas_shared_secret:
         return jsonify({'error': '权限不足'}), 403
 
     path = request.args.get('path', '')
@@ -1552,10 +1551,9 @@ def api_disk_info():
 @file_bp.route('/api/internal/scan-dir', methods=['GET'])
 def internal_scan_dir():
     """内部接口 - 扫描目录下的所有文件（用于跨节点池重建索引）"""
-    from config import NAS_SHARED_SECRET
 
     secret = request.headers.get('X-NAS-Secret')
-    if secret != NAS_SHARED_SECRET:
+    if secret != runtime_config.nas_shared_secret:
         return jsonify({'error': '无权访问'}), 403
 
     path = request.args.get('path')
@@ -1599,11 +1597,10 @@ def internal_scan_dir():
 @file_bp.route('/api/internal/delete-dir', methods=['POST'])
 def internal_delete_dir():
     """内部接口 - 删除目录（用于跨节点池清理）"""
-    from config import NAS_SHARED_SECRET
     import shutil
 
     secret = request.headers.get('X-NAS-Secret')
-    if secret != NAS_SHARED_SECRET:
+    if secret != runtime_config.nas_shared_secret:
         return jsonify({'error': '无权访问'}), 403
 
     data = request.json or {}
@@ -1628,15 +1625,12 @@ def internal_delete_dir():
         return jsonify({'error': f'删除失败: {str(e)}'}), 500
 
 
-
-
 @file_bp.route('/api/file_exists', methods=['GET'])
 def check_file_exists():
     """检查文件是否存在 - 供主控EC健康检查使用"""
-    from config import NAS_SHARED_SECRET
 
     secret = request.headers.get('X-NAS-Secret')
-    if secret != NAS_SHARED_SECRET:
+    if secret != runtime_config.nas_shared_secret:
         return jsonify({'error': '权限不足'}), 403
 
     path = request.args.get('path', '')
@@ -1649,10 +1643,9 @@ def check_file_exists():
 @file_bp.route('/api/read_shard', methods=['GET'])
 def read_shard():
     """读取分片数据 - 供主控EC重建使用"""
-    from config import NAS_SHARED_SECRET
 
     secret = request.headers.get('X-NAS-Secret')
-    if secret != NAS_SHARED_SECRET:
+    if secret != runtime_config.nas_shared_secret:
         return jsonify({'error': '权限不足'}), 403
 
     path = request.args.get('path', '')
@@ -1670,10 +1663,9 @@ def read_shard():
 @file_bp.route('/api/write_shard', methods=['POST'])
 def write_shard():
     """写入分片数据 - 供主控EC重建使用"""
-    from config import NAS_SHARED_SECRET
 
     secret = request.headers.get('X-NAS-Secret')
-    if secret != NAS_SHARED_SECRET:
+    if secret != runtime_config.nas_shared_secret:
         return jsonify({'error': '权限不足'}), 403
 
     data = request.json

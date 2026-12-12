@@ -177,3 +177,5 @@ backend/tool/
 # 忽略所有 json 文件
 *.json
 *.db
+# 本机配置，模板见 backend/config.example.ini
+backend/config.ini

@@ -1,115 +1,100 @@
-# config.py
-# -*- coding: utf-8 -*-
-"""
-配置集中管理模块
-所有配置项统一在此定义，避免散落在各处
-"""
+"""节点端配置。
 
+所有可调整的配置都从这里读：先取下面的默认值，再用同目录 config.ini 里的同名项覆盖，
+config.ini 的写法见 config.example.ini。
+
+管理端地址、共享密钥和节点 ID 以首次配置向导生成的 node_config.json 为准，
+启动时由 runtime_config.load_from_node_config() 载入。
+"""
+import configparser
+import logging
 import os
 from datetime import timedelta
 
+logger = logging.getLogger(__name__)
 
-# ==================== 路径配置 ====================
 BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
+INI_PATH = os.path.join(BACKEND_DIR, 'config.ini')
 
-# 纠删码配置文件路径
-EC_CFG_PATH = os.path.join(BACKEND_DIR, "ec_config.json")
-EC_IDX_PATH = os.path.join(BACKEND_DIR, "ec_index.json")
+EC_CFG_PATH = os.path.join(BACKEND_DIR, 'ec_config.json')
+EC_IDX_PATH = os.path.join(BACKEND_DIR, 'ec_index.json')
+ENCRYPTION_CFG_PATH = os.path.join(BACKEND_DIR, 'encryption_config.json')
+NODE_CONFIG_PATH = os.path.join(BACKEND_DIR, 'node_config.json')
 
-# 加密配置文件路径
-ENCRYPTION_CFG_PATH = os.path.join(BACKEND_DIR, "encryption_config.json")
-
-# 节点配置文件路径
-NODE_CONFIG_PATH = os.path.join(BACKEND_DIR, "node_config.json")
-
-
-# ==================== 服务端口配置 ====================
-FLASK_PORT = 5000
-OHM_PORT = 8085  # LibreHardwareMonitor 端口
+_ini = configparser.ConfigParser(interpolation=None)
+_ini.read(INI_PATH, encoding='utf-8')
 
 
-# ==================== 密钥配置 ====================
-SECRET_KEY = 'super-secret-key'  # Flask 会话密钥，生产环境请更换
-ACCESS_TOKEN_SECRET = 'your-access-token-secret-key'  # JWT 令牌密钥，需与管理端一致
+def _get(section, key, default):
+    """取 config.ini 中的一项，没写就用默认值，类型跟默认值一致。"""
+    if not _ini.has_option(section, key):
+        return default
+    if isinstance(default, bool):
+        return _ini.getboolean(section, key)
+    if isinstance(default, int):
+        return _ini.getint(section, key)
+    return _ini.get(section, key).strip()
 
 
-# ==================== 管理端配置 ====================
-# 这些值会在运行时从 node_config.json 加载，这里只是默认值
-NAS_CENTER_API_URL = "http://127.0.0.1:8080"  # 管理端地址
-NAS_SHARED_SECRET = "your-shared-secret-key"  # 共享密钥(需与管理端一致)
-NAS_CENTER_PUBLIC_URL = None  # 管理端公网URL，启动时动态获取
-THIS_NODE_ID = None  # 本节点ID，启动时从配置加载
+FLASK_HOST = _get('server', 'host', '0.0.0.0')
+FLASK_PORT = _get('server', 'port', 5000)
+OHM_PORT = _get('hardware', 'ohm_port', 8085)  # LibreHardwareMonitor 的网页端口
+
+SECRET_KEY = _get('security', 'secret_key', 'super-secret-key')
+# 管理端签发跳转令牌用的密钥，两边必须一致
+ACCESS_TOKEN_SECRET = _get('security', 'access_token_secret', 'your-access-token-secret-key')
+# 节点与管理端互相调用时放在 X-NAS-Secret 头里，两边必须一致
+NAS_SHARED_SECRET = _get('security', 'shared_secret', 'your-shared-secret-key')
+NAS_CENTER_API_URL = _get('center', 'api_url', 'http://127.0.0.1:8080')
 
 
-# ==================== Flask 配置类 ====================
 class FlaskConfig:
-    """Flask 应用配置"""
     SECRET_KEY = SECRET_KEY
-    
-    # Session 配置
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = 'Lax'
-    SESSION_COOKIE_SECURE = False  # 开发环境用 False，生产环境改为 True
+    SESSION_COOKIE_SECURE = False
     SESSION_COOKIE_PATH = '/'
-    SESSION_COOKIE_NAME = 'client_session'  # 客户端使用不同的 session 名
-    PERMANENT_SESSION_LIFETIME = timedelta(days=7)  # 7天有效期
+    SESSION_COOKIE_NAME = 'client_session'  # 和管理端的 nas_session 分开
+    PERMANENT_SESSION_LIFETIME = timedelta(days=7)
 
 
-# ==================== LibreOffice 配置 ====================
 def get_soffice_path():
-    """获取 LibreOffice 可执行文件路径"""
-    if os.name == 'nt':  # Windows
-        portable_path = os.path.join(
-            BACKEND_DIR, 'tool', 'LibreOfficePortable', 
-            'App', 'libreoffice', 'program', 'soffice.exe'
-        )
-    else:  # Linux
-        portable_path = os.path.join(
-            BACKEND_DIR, 'tool', 'LibreOfficePortable', 
-            'App', 'libreoffice', 'program', 'soffice'
-        )
-    
+    """优先用 tool/ 下的便携版 LibreOffice，找不到再用系统安装的。"""
+    exe = 'soffice.exe' if os.name == 'nt' else 'soffice'
+    portable_path = os.path.join(
+        BACKEND_DIR, 'tool', 'LibreOfficePortable', 'App', 'libreoffice', 'program', exe
+    )
     if os.path.exists(portable_path):
-        print(f"[INFO] 使用便携版 LibreOffice: {portable_path}")
+        logger.info('使用便携版 LibreOffice: %s', portable_path)
         return portable_path
-    
-    # 回退到系统安装版本
-    print("[INFO] 使用系统 LibreOffice")
+
+    logger.info('使用系统 LibreOffice')
     return 'soffice'
 
 
 SOFFICE_PATH = get_soffice_path()
 
 
-# ==================== 运行时配置管理 ====================
 class RuntimeConfig:
+    """启动后才确定、运行中可能变化的配置。
+
+    用到时直接读 runtime_config 的属性，不要在模块导入时拷贝成常量，
+    否则拿到的是载入 node_config.json 之前的默认值。
     """
-    运行时配置管理器
-    用于存储启动后动态加载的配置（如从node_config.json读取的值）
-    """
-    _instance = None
-    
-    def __new__(cls):
-        if cls._instance is None:
-            cls._instance = super().__new__(cls)
-            cls._instance._init_defaults()
-        return cls._instance
-    
-    def _init_defaults(self):
-        """初始化默认值"""
+
+    def __init__(self):
         self.nas_center_api_url = NAS_CENTER_API_URL
         self.nas_shared_secret = NAS_SHARED_SECRET
-        self.nas_center_public_url = NAS_CENTER_PUBLIC_URL
-        self.this_node_id = THIS_NODE_ID
-    
-    def load_from_node_config(self, config: dict):
-        """从节点配置加载运行时配置"""
-        if config:
-            self.nas_center_api_url = config.get('master_url', self.nas_center_api_url)
-            self.nas_shared_secret = config.get('shared_secret', self.nas_shared_secret)
-            self.this_node_id = config.get('node_id', self.this_node_id)
-            print(f"[CONFIG] 已加载节点配置: node_id={self.this_node_id}")
+        self.nas_center_public_url = None  # 由后台任务从管理端获取
+        self.this_node_id = None
+
+    def load_from_node_config(self, node_config):
+        if not node_config:
+            return
+        self.nas_center_api_url = node_config.get('master_url', self.nas_center_api_url)
+        self.nas_shared_secret = node_config.get('shared_secret', self.nas_shared_secret)
+        self.this_node_id = node_config.get('node_id', self.this_node_id)
+        logger.info('已加载节点配置: node_id=%s', self.this_node_id)
 
 
-# 全局运行时配置实例
 runtime_config = RuntimeConfig()

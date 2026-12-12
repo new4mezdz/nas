@@ -1,25 +1,17 @@
-# routes/admin_routes.py
+import logging
 import requests
 from datetime import datetime
 from flask import Blueprint, request, jsonify
 
+from config import runtime_config
 from permission_decorator import permission_required
+
+logger = logging.getLogger(__name__)
 
 admin_bp = Blueprint('admin', __name__)
 
 # 存储待处理的访问申请
 pending_requests = {}
-
-# 外部依赖
-_ctx = {
-    'NAS_CENTER_API_URL': None,
-    'NAS_SHARED_SECRET': None,
-}
-
-
-def init_admin_routes(center_api_url, shared_secret):
-    _ctx['NAS_CENTER_API_URL'] = center_api_url
-    _ctx['NAS_SHARED_SECRET'] = shared_secret
 
 
 @admin_bp.route('/api/internal/access-request', methods=['POST'])
@@ -28,7 +20,7 @@ def receive_access_request():
     data = request.json
 
     secret = request.headers.get('X-NAS-Secret')
-    if secret != _ctx['NAS_SHARED_SECRET']:
+    if secret != runtime_config.nas_shared_secret:
         return jsonify({"success": False, "message": "未授权的请求"}), 403
 
     request_id = data.get('request_id')
@@ -47,7 +39,7 @@ def receive_access_request():
         'created_at': datetime.now().isoformat()
     }
 
-    print(f"[访问申请] 收到用户 {username} 的访问申请 (权限: {requested_permission})")
+    logger.info(f"[访问申请] 收到用户 {username} 的访问申请 (权限: {requested_permission})")
 
     return jsonify({
         "success": True,
@@ -83,24 +75,24 @@ def approve_access_request(request_id):
 
     try:
         response = requests.post(
-            f"{_ctx['NAS_CENTER_API_URL']}/api/internal/access-approved",
+            f"{runtime_config.nas_center_api_url}/api/internal/access-approved",
             json={
                 "request_id": request_id,
                 "username": request_data['username'],
                 "node_id": request_data['node_id']
             },
-            headers={"X-NAS-Secret": _ctx['NAS_SHARED_SECRET']},
+            headers={"X-NAS-Secret": runtime_config.nas_shared_secret},
             timeout=5
         )
 
         if response.status_code == 200:
-            print(f"[访问申请] 已通知管理端：用户 {request_data['username']} 的申请已批准")
+            logger.info(f"[访问申请] 已通知管理端：用户 {request_data['username']} 的申请已批准")
             return jsonify({"success": True, "message": "申请已批准"})
         else:
             return jsonify({"success": False, "message": "通知管理端失败"}), 500
 
     except Exception as e:
-        print(f"[错误] 通知管理端失败: {e}")
+        logger.warning(f"通知管理端失败: {e}")
         return jsonify({"success": False, "message": f"通知失败: {str(e)}"}), 500
 
 
@@ -120,23 +112,23 @@ def reject_access_request(request_id):
 
     try:
         response = requests.post(
-            f"{_ctx['NAS_CENTER_API_URL']}/api/internal/access-rejected",
+            f"{runtime_config.nas_center_api_url}/api/internal/access-rejected",
             json={
                 "request_id": request_id,
                 "username": request_data['username'],
                 "node_id": request_data['node_id'],
                 "reason": reason
             },
-            headers={"X-NAS-Secret": _ctx['NAS_SHARED_SECRET']},
+            headers={"X-NAS-Secret": runtime_config.nas_shared_secret},
             timeout=5
         )
 
         if response.status_code == 200:
-            print(f"[访问申请] 已通知管理端：用户 {request_data['username']} 的申请已拒绝")
+            logger.warning(f"[访问申请] 已通知管理端：用户 {request_data['username']} 的申请已拒绝")
             return jsonify({"success": True, "message": "申请已拒绝"})
         else:
             return jsonify({"success": False, "message": "通知管理端失败"}), 500
 
     except Exception as e:
-        print(f"[错误] 通知管理端失败: {e}")
+        logger.warning(f"通知管理端失败: {e}")
         return jsonify({"success": False, "message": f"通知失败: {str(e)}"}), 500

@@ -1,13 +1,14 @@
-# tasks/session_cleanup.py
-# -*- coding: utf-8 -*-
 """
 会话清理后台任务
 - 定期清理过期的预览会话
 """
 
+import logging
 import time
 import threading
 from datetime import datetime
+
+logger = logging.getLogger(__name__)
 
 # 清理线程和预览路由共享同一个会话字典。
 preview_sessions = {}
@@ -35,23 +36,23 @@ def cleanup_expired_sessions():
     
     for session_id in expired_sessions:
         del preview_sessions[session_id]
-        print(f"[DEBUG] 清理过期会话: {session_id}")
+        logger.debug(f"清理过期会话: {session_id}")
     
     if expired_sessions:
-        print(f"[DEBUG] 清理了 {len(expired_sessions)} 个过期会话")
+        logger.debug(f"清理了 {len(expired_sessions)} 个过期会话")
     
-    print(f"[DEBUG] 当前活跃会话数: {len(preview_sessions)}")
+    logger.debug(f"当前活跃会话数: {len(preview_sessions)}")
 
 
 def background_cleanup():
     """后台清理任务"""
-    print("[DEBUG] 启动预览会话后台清理任务")
+    logger.debug("启动预览会话后台清理任务")
     while True:
         try:
             cleanup_expired_sessions()
             time.sleep(300)  # 每5分钟清理一次
         except Exception as e:
-            print(f"[DEBUG] 后台清理任务异常: {e}")
+            logger.debug(f"后台清理任务异常: {e}")
             time.sleep(60)  # 出错后等待1分钟再重试
 
 
@@ -60,6 +61,6 @@ def start_cleanup_thread():
     try:
         cleanup_thread = threading.Thread(target=background_cleanup, daemon=True)
         cleanup_thread.start()
-        print("[DEBUG] 预览会话清理线程启动成功")
+        logger.debug("预览会话清理线程启动成功")
     except Exception as e:
-        print(f"[DEBUG] 启动清理线程失败: {e}")
+        logger.debug(f"启动清理线程失败: {e}")

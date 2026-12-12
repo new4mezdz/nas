@@ -1,6 +1,4 @@
-# utils.py
-# -*- coding: utf-8 -*-
-
+import logging
 import os
 import platform
 import psutil
@@ -12,6 +10,8 @@ import string
 from typing import List, Dict
 
 from common import BASE_DIRS
+
+logger = logging.getLogger(__name__)
 
 
 # 自动探测每个根目录下的 sim_disk1 到 sim_diskN，0 表示只使用环境变量指定的目录。
@@ -142,7 +142,7 @@ def get_disk_info() -> List[Dict]:
             for d in (cfg.get("disks") or []):
                 ec_disks.add(_norm_abs(d))
     except Exception as e:
-        print(f"[EC配置] 读取失败: {e}")
+        logger.warning(f"[EC配置] 读取失败: {e}")
 
     # 模拟盘显示所在卷的容量。
     for p_abs in _discover_sim_disks():
@@ -154,12 +154,12 @@ def get_disk_info() -> List[Dict]:
                 "ec_scheme": ec_scheme if _norm_abs(p_abs) in ec_disks else ""
             })
         except Exception as e:
-            print(f"[模拟盘] 读取失败 {p_abs}: {e}")
+            logger.warning(f"[模拟盘] 读取失败 {p_abs}: {e}")
 
     try:
         parts = psutil.disk_partitions(all=False)
     except Exception as e:
-        print(f"[分区] 获取失败: {e}")
+        logger.warning(f"[分区] 获取失败: {e}")
         parts = []
 
     for part in parts:
@@ -174,6 +174,6 @@ def get_disk_info() -> List[Dict]:
                 "ec_scheme": ec_scheme if mount_norm in ec_disks else ""
             })
         except Exception as e:
-            print(f"[磁盘] 读取失败 {mount}: {e}")
+            logger.warning(f"[磁盘] 读取失败 {mount}: {e}")
 
     return disks

@@ -1,11 +1,14 @@
 """
 空间池管理模块 - Storage Pool Manager
 """
+import logging
 import os
 import json
 import shutil
 import time
-from typing import Optional, Dict, List, Any
+from typing import List
+
+logger = logging.getLogger(__name__)
 
 POOL_CONFIG_FILE = "storage_pool.json"
 POOL_DIR_NAME = ".pool"  # 每个磁盘下的池目录
@@ -37,7 +40,7 @@ def save_config(config: dict):
         json.dump(config, f, ensure_ascii=False, indent=2)
 
 
-# ==================== 池管理 ====================
+# 池管理
 
 def create_pool(name: str, disks: List[str]) -> dict:
     """
@@ -173,9 +176,9 @@ def remove_pool() -> dict:
     return {"message": "存储池已删除"}
 
 
-# ==================== 逻辑卷管理 ====================
+# 逻辑卷管理
 
-def create_volume(name: str, display_name: str, icon: str = "📁",
+def create_volume(name: str, display_name: str, icon: str = "folder",
                   strategy: str = "largest_free", quota: int = 0) -> dict:
     """
     创建逻辑卷
@@ -277,7 +280,7 @@ def list_volumes() -> dict:
     return config.get("volumes", {})
 
 
-# ==================== 磁盘选择策略 ====================
+# 磁盘选择策略
 def select_disk(config: dict, volume_name: str, file_size: int = 0) -> str:
     """
     根据策略选择磁盘
@@ -296,7 +299,7 @@ def select_disk(config: dict, volume_name: str, file_size: int = 0) -> str:
     strategy = vol.get("strategy", "largest_free")
     disks = config["pool"]["disks"]
 
-    # --- 1. 预处理：收集所有符合条件的磁盘信息 ---
+    # 预处理：收集所有符合条件的磁盘信息
     candidates = []
     reserved_space = 1073741824  # 保留 1GB 空间
 
@@ -314,22 +317,22 @@ def select_disk(config: dict, volume_name: str, file_size: int = 0) -> str:
                 })
         except Exception as e:
             # 忽略无法读取的磁盘
-            print(f"警告: 无法读取磁盘 {disk}: {e}")
+            logger.warning(f"无法读取磁盘 {disk}: {e}")
             continue
 
     if not candidates:
         raise Exception(f"没有足够空间的磁盘 (需要 {file_size} + 1GB)")
 
-    # --- 2. 策略执行 ---
+    # 策略执行
 
     if strategy == "largest_free":
-        # 🟢 最大剩余空间优先
+        # 最大剩余空间优先
         # 按绝对剩余字节数 (free) 倒序排列
         candidates.sort(key=lambda x: x["free"], reverse=True)
         return candidates[0]["path"]
 
     elif strategy == "round_robin":
-        # 🟢 轮询分配
+        # 轮询分配
         idx = config.get("round_robin_index", {}).get(volume_name, 0)
 
         # 既然 candidates 已经是经过空间筛选的，直接在这些可用盘里轮询
@@ -343,12 +346,12 @@ def select_disk(config: dict, volume_name: str, file_size: int = 0) -> str:
         return selected
 
     elif strategy == "balanced":
-        # 🟢 真正的平衡模式 (使用率均衡)
+        # 真正的平衡模式 (使用率均衡)
         # 按剩余百分比 (free_ratio) 倒序排列 -> 剩余率最高的排前面
         candidates.sort(key=lambda x: x["free_ratio"], reverse=True)
 
         best = candidates[0]
-        # print(f"⚖️ 平衡模式: 选择 {best['path']} (剩余率: {best['free_ratio']*100:.1f}%)")
+        # print(f" 平衡模式: 选择 {best['path']} (剩余率: {best['free_ratio']*100:.1f}%)")
 
         return best["path"]
 
@@ -378,7 +381,7 @@ def list_files(volume_name: str, subpath: str = "") -> List[dict]:
     seen_dirs = set()
     seen_files = set()
 
-    # 1. 从索引读取文件
+    # 从索引读取文件
     for vpath, file_info in config.get("files", {}).items():
         if not vpath.startswith(prefix):
             continue
@@ -406,7 +409,7 @@ def list_files(volume_name: str, subpath: str = "") -> List[dict]:
                 "disk": file_info.get("disk", "")
             })
 
-    # 2. 扫描物理目录，找出空文件夹（索引中没有的）
+    # 扫描物理目录，找出空文件夹（索引中没有的）
     for disk in config["pool"]["disks"]:
         if subpath:
             scan_dir = os.path.join(disk, POOL_DIR_NAME, volume_name, subpath)
@@ -594,7 +597,7 @@ def create_folder(volume_name: str, subpath: str, folder_name: str) -> dict:
     return {"message": f"文件夹 {folder_name} 创建成功"}
 
 
-# ==================== 工具函数 ====================
+# 工具函数
 
 def get_volume_path_info(path: str) -> tuple:
     """
@@ -653,7 +656,7 @@ def rebuild_index() -> dict:
     return {"message": f"索引重建完成，共 {len(new_files)} 个文件"}
 
 
-# ==================== 磁盘健康管理 ====================
+# 磁盘健康管理
 
 def check_disk_health() -> dict:
     """

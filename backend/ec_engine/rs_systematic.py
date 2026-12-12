@@ -1,6 +1,8 @@
+import logging
 from typing import List, Optional
 from reedsolo import RSCodec
-import os
+
+logger = logging.getLogger(__name__)
 
 
 def encode(data: bytes, k: int, m: int) -> List[bytes]:
@@ -81,7 +83,7 @@ def decode(shards: List[Optional[bytes]], k: int, m: int, shard_size: int, origi
                 msg = decoded_result
 
         except Exception as e:
-            print(f"[ERROR] Reedsolo decoding failed at column {j} with error: {e}")
+            logger.error(f"Reedsolo decoding failed at column {j} with error: {e}")
             raise
 
         for di in range(k):

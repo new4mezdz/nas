@@ -1,4 +1,4 @@
-# routes/system_routes.py
+import logging
 import time
 import shutil
 from datetime import datetime
@@ -7,29 +7,28 @@ from flask import Blueprint, jsonify
 from common import get_available_drives
 from utils import get_sys_info, get_disk_info, _norm_abs
 from hardware_monitor import hardware_monitor
+from config import runtime_config
 from permission_decorator import permission_required
+
+logger = logging.getLogger(__name__)
 
 system_bp = Blueprint('system', __name__, url_prefix='/api')
 
-# 这些变量需要从 app.py 传入，在 init 时设置
 _app_context = {
     'load_json': None,
     'EC_CFG_PATH': None,
     'load_node_config': None,
-    'THIS_NODE_ID': None,
-    'NAS_CENTER_PUBLIC_URL': None,
-    'NAS_CENTER_API_URL': None,
     'encryption_manager': None,
 }
 
-def init_system_routes(load_json, ec_cfg_path, load_node_config, this_node_id, center_public_url, center_api_url, encryption_manager=None):
-    """初始化系统路由所需的外部依赖"""
+# 管理端通过 /api/initialize 下发的身份，只影响 /api/node-info 的返回值
+_assigned = {}
+
+
+def init_system_routes(load_json, ec_cfg_path, load_node_config, encryption_manager=None):
     _app_context['load_json'] = load_json
     _app_context['EC_CFG_PATH'] = ec_cfg_path
     _app_context['load_node_config'] = load_node_config
-    _app_context['THIS_NODE_ID'] = this_node_id
-    _app_context['NAS_CENTER_PUBLIC_URL'] = center_public_url
-    _app_context['NAS_CENTER_API_URL'] = center_api_url
     _app_context['encryption_manager'] = encryption_manager
 
 @system_bp.route('/system-stats', methods=['GET'])
@@ -87,7 +86,7 @@ def get_system_stats():
             network_upload = round((net_io_end.bytes_sent - net_io_start.bytes_sent) / 1024 / 1024 / 0.5, 2)
 
         except Exception as hw_error:
-            print(f"[WARNING] 获取硬件信息失败: {hw_error}")
+            logger.warning(f"获取硬件信息失败: {hw_error}")
 
         return jsonify({
             'cpu_percent': sys_info.get('cpu_percent', 0),
@@ -105,7 +104,7 @@ def get_system_stats():
         })
 
     except Exception as e:
-        print(f"[ERROR] 获取系统统计失败: {e}")
+        logger.error(f"获取系统统计失败: {e}")
         return jsonify({'error': str(e)}), 500
 
 
@@ -116,7 +115,7 @@ def get_hardware_data():
         hw_data = hardware_monitor.get_hardware_data() or {}
         return jsonify(hw_data)
     except Exception as e:
-        print(f"[ERROR] 获取硬件数据失败: {e}")
+        logger.error(f"获取硬件数据失败: {e}")
         return jsonify({'error': str(e)}), 500
 
 
@@ -163,7 +162,7 @@ def get_disks_info():
         return jsonify(formatted_disks)
 
     except Exception as e:
-        print(f"[ERROR] 获取磁盘信息失败: {e}")
+        logger.error(f"获取磁盘信息失败: {e}")
         return jsonify({'error': str(e)}), 500
 
 @system_bp.route('/system', methods=['GET'])
@@ -210,7 +209,7 @@ def get_system():
 
         return jsonify(combined)
     except Exception as e:
-        print(f"[ERROR] 获取系统信息失败: {e}")
+        logger.error(f"获取系统信息失败: {e}")
         return jsonify({"error": str(e)}), 500
 
 
@@ -285,15 +284,14 @@ def get_node_info():
     node_config = load_node_config() if load_node_config else None
 
     return jsonify({
-        'node_id': node_config.get('node_id') if node_config else _app_context['THIS_NODE_ID'],
-        'center_url': _app_context['NAS_CENTER_PUBLIC_URL'] or _app_context['NAS_CENTER_API_URL']
+        'node_id': node_config.get('node_id') if node_config else _assigned.get('node_id', runtime_config.this_node_id),
+        'center_url': _assigned.get('center_url', runtime_config.nas_center_api_url)
     })
 
 
-@system_bp.route('/initialize', methods=['POST'])  # 注意：去掉 /api 前缀，因为 blueprint 已有 url_prefix='/api'
+@system_bp.route('/initialize', methods=['POST'])  # blueprint 的 url_prefix 已是 /api
 def initialize():
     """客户端接收主控发来的身份信息"""
-    import threading
     from flask import request
 
     data = request.json
@@ -301,12 +299,11 @@ def initialize():
     master_ip = data.get("master_ip")
     master_port = data.get("master_port")
 
-    # 更新上下文
-    _app_context['THIS_NODE_ID'] = node_id
     master_url = f"http://{master_ip}:{master_port}"
-    _app_context['NAS_CENTER_API_URL'] = master_url
+    _assigned['node_id'] = node_id
+    _assigned['center_url'] = master_url
 
-    print(f"[节点] 已初始化身份: {node_id}")
-    print(f"[节点] 主控中心: {master_url}")
+    logger.info(f"[节点] 已初始化身份: {node_id}")
+    logger.info(f"[节点] 主控中心: {master_url}")
 
     return jsonify({"success": True, "node_id": node_id})

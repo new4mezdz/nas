@@ -1,5 +1,4 @@
-# routes/ec_routes.py
-# -*- coding: utf-8 -*-
+import logging
 import os
 import json
 import time
@@ -9,9 +8,12 @@ from datetime import datetime
 from functools import wraps
 from flask import Blueprint, request, jsonify
 
-from common import get_available_drives, BASE_DIRS
+from common import BASE_DIRS
 from utils import get_disk_info
+from config import runtime_config
 from permission_decorator import permission_required
+
+logger = logging.getLogger(__name__)
 
 ec_bp = Blueprint('ec', __name__)
 
@@ -19,7 +21,6 @@ ec_bp = Blueprint('ec', __name__)
 _ctx = {
     'EC_CFG_PATH': None,
     'EC_IDX_PATH': None,
-    'NAS_SHARED_SECRET': None,
     'load_json': None,
     'save_json': None,
     'decode_from_dict': None,
@@ -60,10 +61,9 @@ def _norm_abs(path: str) -> str:
     return os.path.normcase(os.path.abspath(os.path.normpath(path or "")))
 
 
-def init_ec_routes(ec_cfg_path, ec_idx_path, shared_secret, load_json, save_json, decode_from_dict, rs_encode):
+def init_ec_routes(ec_cfg_path, ec_idx_path, load_json, save_json, decode_from_dict, rs_encode):
     _ctx['EC_CFG_PATH'] = ec_cfg_path
     _ctx['EC_IDX_PATH'] = ec_idx_path
-    _ctx['NAS_SHARED_SECRET'] = shared_secret
     _ctx['load_json'] = load_json
     _ctx['save_json'] = save_json
     _ctx['decode_from_dict'] = decode_from_dict
@@ -76,14 +76,14 @@ def internal_or_permission(permission_level):
         @wraps(f)
         def decorated_function(*args, **kwargs):
             secret = request.headers.get('X-NAS-Secret')
-            if secret == _ctx['NAS_SHARED_SECRET']:
+            if secret == runtime_config.nas_shared_secret:
                 return f(*args, **kwargs)
             return permission_required(permission_level)(f)(*args, **kwargs)
         return decorated_function
     return decorator
 
 
-# ==================== EC状态 ====================
+# EC状态
 @ec_bp.route('/api/ec_status', methods=['GET'])
 @permission_required('fullcontrol')
 def get_ec_status():
@@ -200,7 +200,7 @@ def get_ec_status():
         "available_new_disks": available_new_disks
     })
 
-# ==================== EC健康检查 ====================
+# EC健康检查
 @ec_bp.route('/api/ec_health_check', methods=['GET'])
 @permission_required('fullcontrol')
 def ec_health_check():
@@ -259,7 +259,7 @@ def ec_health_check():
     return jsonify(health_report)
 
 
-# ==================== EC批量恢复 ====================
+# EC批量恢复
 @ec_bp.route('/api/ec_batch_recover', methods=['POST'])
 @permission_required('fullcontrol')
 def ec_batch_recover():
@@ -274,7 +274,7 @@ def ec_batch_recover():
 
     idx = load_json(_ctx['EC_IDX_PATH'], {"files": {}})
 
-    # ========== 检查磁盘可用性 ==========
+    # 检查磁盘可用性
     config_disks = cfg.get("disks", [])
     saved_serials = cfg.get("disk_serials", {})
     unavailable_disks = []
@@ -399,7 +399,7 @@ def ec_batch_recover():
     return jsonify({"success": True, "report": recovery_report})
 
 
-# ==================== EC重建已更换磁盘 ====================
+# EC重建已更换磁盘
 @ec_bp.route('/api/ec_rebuild_replaced', methods=['POST'])
 @permission_required('fullcontrol')
 def ec_rebuild_replaced():
@@ -512,7 +512,7 @@ def ec_rebuild_replaced():
         "rebuilt_count": rebuilt_count,
         "failed_files": failed_files
     })
-# ==================== EC磁盘恢复 ====================
+# EC磁盘恢复
 @ec_bp.route('/api/ec_recover', methods=['POST'])
 @permission_required('fullcontrol')
 def ec_recover_disk():
@@ -596,14 +596,27 @@ def ec_recover_disk():
             new_shard_dir = os.path.join(new_disk_raw, "encoded", os.path.dirname(name))
             os.makedirs(new_shard_dir, exist_ok=True)
 
+            # 写入分片数据
             new_shard_path = os.path.join(new_shard_dir, f"{os.path.basename(name)}.blk_{lost_shard_index}")
             with open(new_shard_path, "wb") as f:
                 f.write(shard_to_write)
 
+            # 写入meta.json（从其他磁盘复制或重新生成）
+            meta_info = {
+                'k': k,
+                'm': m,
+                'shard_size': len(shard_to_write),
+                'original_size': meta.get('size', len(reconstructed_data)),
+                'sha256': meta.get('sha256', hashlib.sha256(reconstructed_data).hexdigest())
+            }
+            meta_path = os.path.join(new_shard_dir, f"{os.path.basename(name)}.meta.json")
+            with open(meta_path, 'w', encoding='utf-8') as mf:
+                json.dump(meta_info, mf, ensure_ascii=False)
+
             idx["files"][name]["disks"] = new_config_disks_raw
             rebuilt_count += 1
         except Exception as e:
-            print(f"ERROR: Exception during recovery for {name}: {e}")
+            logger.error(f"Exception during recovery for {name}: {e}")
             failed_files.append(name)
 
     save_json(_ctx['EC_IDX_PATH'], idx)
@@ -615,7 +628,7 @@ def ec_recover_disk():
     })
 
 
-# ==================== EC配置管理 ====================
+# EC配置管理
 @ec_bp.route('/api/ec_config', methods=['GET', 'POST', 'DELETE'])
 @internal_or_permission('fullcontrol')
 def api_ec_config():
@@ -668,10 +681,10 @@ def api_ec_config():
                     if os.path.exists(encoded_dir):
                         shutil.rmtree(encoded_dir)
                         cleaned_disks.append(disk)
-                        print(f"✅ 已清理磁盘 {disk} 的 encoded 目录")
+                        logger.info(f"已清理磁盘 {disk} 的 encoded 目录")
                 except Exception as e:
                     failed_disks.append({"disk": disk, "error": str(e)})
-                    print(f"⚠️ 清理磁盘 {disk} 失败: {e}")
+                    logger.warning(f"清理磁盘 {disk} 失败: {e}")
 
             if os.path.exists(_ctx['EC_CFG_PATH']):
                 os.remove(_ctx['EC_CFG_PATH'])
@@ -759,7 +772,7 @@ def api_ec_config():
     })
 
 
-# ==================== EC删除配置（危险） ====================
+# EC删除配置（危险）
 @ec_bp.route('/api/ec_remove', methods=['POST'])
 @permission_required('fullcontrol')
 def remove_ec_config():
@@ -788,28 +801,31 @@ def remove_ec_config():
                 try:
                     shutil.rmtree(encoded_dir)
                     deleted_dirs.append(encoded_dir)
-                    print(f"[EC_REMOVE] 已删除: {encoded_dir}")
+                    logger.info(f"[EC_REMOVE] 已删除: {encoded_dir}")
                 except Exception as e:
                     failed_dirs.append({"path": encoded_dir, "error": str(e)})
-                    print(f"[EC_REMOVE] 删除失败: {encoded_dir}, 错误: {e}")
+                    logger.warning(f"[EC_REMOVE] 删除失败: {encoded_dir}, 错误: {e}")
 
-        backup_time = datetime.now().strftime("%Y%m%d_%H%M%S")
-        backup_cfg_path = None
-        backup_idx_path = None
-
+        # 直接删除配置文件（不再创建备份）
         if os.path.exists(_ctx['EC_CFG_PATH']):
-            backup_cfg_path = _ctx['EC_CFG_PATH'].replace(".json", f"_backup_{backup_time}.json")
-            shutil.copy2(_ctx['EC_CFG_PATH'], backup_cfg_path)
-            print(f"[EC_REMOVE] 配置文件已备份到: {backup_cfg_path}")
             os.remove(_ctx['EC_CFG_PATH'])
-            print(f"[EC_REMOVE] 已删除配置文件: {_ctx['EC_CFG_PATH']}")
+            logger.info(f"[EC_REMOVE] 已删除配置文件: {_ctx['EC_CFG_PATH']}")
 
         if os.path.exists(_ctx['EC_IDX_PATH']):
-            backup_idx_path = _ctx['EC_IDX_PATH'].replace(".json", f"_backup_{backup_time}.json")
-            shutil.copy2(_ctx['EC_IDX_PATH'], backup_idx_path)
-            print(f"[EC_REMOVE] 索引文件已备份到: {backup_idx_path}")
             os.remove(_ctx['EC_IDX_PATH'])
-            print(f"[EC_REMOVE] 已删除索引文件: {_ctx['EC_IDX_PATH']}")
+            logger.info(f"[EC_REMOVE] 已删除索引文件: {_ctx['EC_IDX_PATH']}")
+
+        # 清理可能存在的旧备份文件
+        import glob
+        cfg_dir = os.path.dirname(_ctx['EC_CFG_PATH'])
+        cleaned_backups = []
+        for backup_file in glob.glob(os.path.join(cfg_dir, "*_backup_*.json")):
+            try:
+                os.remove(backup_file)
+                cleaned_backups.append(backup_file)
+                logger.info(f"[EC_REMOVE] 已清理备份文件: {backup_file}")
+            except:
+                pass
 
         return jsonify({
             "success": True,
@@ -817,8 +833,7 @@ def remove_ec_config():
             "deleted_dirs": deleted_dirs,
             "failed_dirs": failed_dirs,
             "deleted_file_count": len(files),
-            "backup_config": backup_cfg_path,
-            "backup_index": backup_idx_path
+            "cleaned_backups": cleaned_backups
         })
 
     except Exception as e:
@@ -827,7 +842,7 @@ def remove_ec_config():
         return jsonify({"error": f"删除纠删码配置失败: {str(e)}"}), 500
 
 
-# ==================== EC导出所有文件 ====================
+# EC导出所有文件
 @ec_bp.route('/api/ec_export_all', methods=['POST'])
 @permission_required('fullcontrol')
 def export_all_ec_files():
@@ -867,11 +882,11 @@ def export_all_ec_files():
         exported_count = 0
         failed_files = []
 
-        print(f"\n[EC_EXPORT] 开始导出 {total_files} 个文件到 {export_root}")
+        logger.info(f"[EC_EXPORT] 开始导出 {total_files} 个文件到 {export_root}")
 
         for file_name, meta in files.items():
             try:
-                print(f"[EC_EXPORT] 正在导出: {file_name}")
+                logger.info(f"[EC_EXPORT] 正在导出: {file_name}")
 
                 file_k = meta.get("k", k)
                 file_m = meta.get("m", m)
@@ -890,7 +905,7 @@ def export_all_ec_files():
                         "file": file_name,
                         "reason": f"分片不足 (需要{file_k}个，实际{len(shard_dict)}个)"
                     })
-                    print(f"[EC_EXPORT] 失败: {file_name} - 分片不足")
+                    logger.warning(f"[EC_EXPORT] 失败: {file_name} - 分片不足")
                     continue
 
                 decoded_data = decode_from_dict(shard_dict, meta)
@@ -902,14 +917,14 @@ def export_all_ec_files():
                     f.write(decoded_data)
 
                 exported_count += 1
-                print(f"[EC_EXPORT] 成功: {file_name}")
+                logger.info(f"[EC_EXPORT] 成功: {file_name}")
 
             except Exception as e:
                 failed_files.append({
                     "file": file_name,
                     "reason": str(e)
                 })
-                print(f"[EC_EXPORT] 失败: {file_name} - {e}")
+                logger.warning(f"[EC_EXPORT] 失败: {file_name} - {e}")
 
         # 创建导出报告
         report_path = os.path.join(export_root, "_export_report.txt")
@@ -932,7 +947,7 @@ def export_all_ec_files():
                     f.write(f"原因: {fail['reason']}\n")
                     f.write(f"\n")
 
-        print(f"[EC_EXPORT] 导出完成: 成功 {exported_count}/{total_files}")
+        logger.info(f"[EC_EXPORT] 导出完成: 成功 {exported_count}/{total_files}")
 
         return jsonify({
             "success": True,
@@ -951,7 +966,7 @@ def export_all_ec_files():
         return jsonify({"error": f"导出失败: {str(e)}"}), 500
 
 
-# ==================== EC扫描缺失分片 ====================
+# EC扫描缺失分片
 @ec_bp.route('/api/volume/rebuild/scan', methods=['POST'])
 @permission_required('fullcontrol')
 def ec_scan():
@@ -979,7 +994,7 @@ def ec_scan():
     return jsonify({"success": True, "missing_total": missing_total, "detail": detail})
 
 
-# ==================== EC重建缺失分片 ====================
+# EC重建缺失分片
 @ec_bp.route('/api/volume/rebuild/start', methods=['POST'])
 @permission_required('fullcontrol')
 def ec_rebuild():
@@ -1019,7 +1034,7 @@ def ec_rebuild():
             data = decode_from_dict(shard_dict, meta_j)
             new_shards = rs_encode(data, meta["k"], meta["m"])
         except Exception as e:
-            print(f"[EC] rebuild {name} failed:", e)
+            logger.info('%s %s', f"[EC] rebuild {name} failed:", e)
             continue
 
         for i, disk in enumerate(meta["disks"][:meta["k"] + meta["m"]]):
@@ -1037,7 +1052,7 @@ def ec_rebuild():
     return jsonify({"success": True, "fixed": fixed})
 
 
-# ==================== EC导入文件 ====================
+# EC导入文件
 @ec_bp.route('/api/volume/import', methods=['POST'])
 @permission_required('fullcontrol')
 def ec_import():
@@ -1217,7 +1232,7 @@ def api_ec_estimate():
         return jsonify({"error": f"计算容量失败: {str(e)}"}), 500
 
 
-# ==================== EC文件列表 ====================
+# EC文件列表
 @ec_bp.route('/api/ec_files', methods=['GET'])
 @permission_required('readonly')
 def list_ec_files():
@@ -1239,7 +1254,7 @@ def list_ec_files():
     return jsonify({"files": files})
 
 
-# ==================== EC文件上传 ====================
+# EC文件上传
 @ec_bp.route('/api/ec_upload', methods=['POST'])
 @internal_or_permission('fullcontrol')
 def ec_upload():
@@ -1303,7 +1318,7 @@ def ec_upload():
         return jsonify({'error': f'上传失败: {str(e)}'}), 500
 
 
-# ==================== EC批量导出 ====================
+# EC批量导出
 @ec_bp.route('/api/ec_export_all', methods=['GET'])
 @internal_or_permission('readonly')
 def ec_export_all():
@@ -1351,12 +1366,12 @@ def ec_export_all():
                         # 解码并添加到zip
                         data = decode_from_dict(shard_dict, meta_json)
                         zf.writestr(name, data)
-                        print(f"[EC_EXPORT] 已导出: {name}")
+                        logger.info(f"[EC_EXPORT] 已导出: {name}")
                     else:
-                        print(f"[EC_EXPORT] 跳过(分片不足): {name}")
+                        logger.warning(f"[EC_EXPORT] 跳过(分片不足): {name}")
 
                 except Exception as e:
-                    print(f"[EC_EXPORT] 导出失败 {name}: {e}")
+                    logger.warning(f"[EC_EXPORT] 导出失败 {name}: {e}")
                     continue
 
         zip_buffer.seek(0)
@@ -1372,7 +1387,7 @@ def ec_export_all():
         return jsonify({'error': f'导出失败: {str(e)}'}), 500
 
 
-# ==================== 跨节点EC分片接口 ====================
+# 跨节点EC分片接口
 @ec_bp.route('/api/ec_shard', methods=['POST'])
 @internal_or_permission('fullcontrol')
 def store_ec_shard():
@@ -1400,7 +1415,7 @@ def store_ec_shard():
         with open(meta_path, 'w', encoding='utf-8') as f:
             json.dump(meta, f, ensure_ascii=False)
 
-        print(f"[EC_SHARD] 已存储: {filename} shard {shard_index} -> {disk}")
+        logger.info(f"[EC_SHARD] 已存储: {filename} shard {shard_index} -> {disk}")
         return jsonify({'success': True, 'path': blk_path})
 
     except Exception as e:
@@ -1497,7 +1512,7 @@ def write_file():
         with open(path, 'wb') as f:
             f.write(bytes.fromhex(file_data))
 
-        print(f"[WRITE_FILE] 已写入: {path}")
+        logger.info(f"[WRITE_FILE] 已写入: {path}")
         return jsonify({'success': True, 'path': path})
 
     except Exception as e:

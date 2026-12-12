@@ -1,11 +1,12 @@
-# services/json_helper.py
-# -*- coding: utf-8 -*-
 """
 JSON 文件操作辅助函数
 """
 
+import logging
 import os
 import json
+
+logger = logging.getLogger(__name__)
 
 
 def load_json(path: str, default=None):
@@ -27,7 +28,7 @@ def load_json(path: str, default=None):
             with open(path, "r", encoding="utf-8") as f:
                 return json.load(f)
     except Exception as e:
-        print(f"[JSON] 加载失败 {path}: {e}")
+        logger.warning(f"[JSON] 加载失败 {path}: {e}")
     
     return default
 

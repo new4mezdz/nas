@@ -1,5 +1,3 @@
-# services/ec_service.py
-# -*- coding: utf-8 -*-
 """
 纠删码业务逻辑
 """

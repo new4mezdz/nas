@@ -1,4 +1,4 @@
-# routes/share_routes.py
+import logging
 import os
 import io
 import json
@@ -10,7 +10,10 @@ from urllib.parse import quote
 from flask import Blueprint, request, jsonify, g, send_file
 
 from common import get_db, get_actual_file_path, is_path_allowed, _is_ec_volume
+from config import runtime_config
 from permission_decorator import permission_required
+
+logger = logging.getLogger(__name__)
 
 share_bp = Blueprint('share', __name__)
 
@@ -18,8 +21,6 @@ share_bp = Blueprint('share', __name__)
 _ctx = {
     'EC_CFG_PATH': None,
     'EC_IDX_PATH': None,
-    'THIS_NODE_ID': None,
-    'NAS_CENTER_PUBLIC_URL': None,
     'load_json': None,
     'save_json': None,
     'decode_from_dict': None,
@@ -29,13 +30,10 @@ _ctx = {
 }
 
 
-def init_share_routes(ec_cfg_path, ec_idx_path, this_node_id, center_public_url,
-                      load_json, save_json, decode_from_dict, encryption_manager,
-                      storage_pool, rs_encode):
+def init_share_routes(ec_cfg_path, ec_idx_path, load_json, save_json, decode_from_dict,
+                      encryption_manager, storage_pool, rs_encode):
     _ctx['EC_CFG_PATH'] = ec_cfg_path
     _ctx['EC_IDX_PATH'] = ec_idx_path
-    _ctx['THIS_NODE_ID'] = this_node_id
-    _ctx['NAS_CENTER_PUBLIC_URL'] = center_public_url
     _ctx['load_json'] = load_json
     _ctx['save_json'] = save_json
     _ctx['decode_from_dict'] = decode_from_dict
@@ -69,7 +67,7 @@ def create_share():
         expire_hours = int(data.get('expire_hours', 24))
         password = data.get('password', '')
 
-        print(f"[DEBUG] 分享请求: file_path={file_path}")
+        logger.debug(f"分享请求: file_path={file_path}")
 
         file_exists = False
         load_json = _ctx['load_json']
@@ -89,11 +87,11 @@ def create_share():
                 volume, subpath, filename = _parse_pool_path(file_path)
                 virtual_path = f"{volume}/{subpath}/{filename}" if subpath else f"{volume}/{filename}"
                 actual_path = Storage_pool.get_file_path(virtual_path)
-                print(f"[DEBUG] 池路径解析: volume={volume}, subpath={subpath}, filename={filename}, actual={actual_path}")
+                logger.debug(f"池路径解析: volume={volume}, subpath={subpath}, filename={filename}, actual={actual_path}")
                 if actual_path and os.path.exists(actual_path):
                     file_exists = True
             except Exception as e:
-                print(f"[DEBUG] 池路径解析失败: {e}")
+                logger.debug(f"池路径解析失败: {e}")
 
         # 分支 3: 物理磁盘
         else:
@@ -114,16 +112,14 @@ def create_share():
         )
         db.commit()
 
-        # 动态获取公网地址和节点ID
-        from config import runtime_config
-        center_public_url = runtime_config.nas_center_public_url or _ctx['NAS_CENTER_PUBLIC_URL']
-        this_node_id = runtime_config.this_node_id or _ctx['THIS_NODE_ID']
+        center_public_url = runtime_config.nas_center_public_url
+        this_node_id = runtime_config.this_node_id
 
-        print(f"[DEBUG] center_public_url={center_public_url}, this_node_id={this_node_id}")
+        logger.debug(f"center_public_url={center_public_url}, this_node_id={this_node_id}")
 
         # 如果没有公网地址或节点ID，返回本地链接
         if not center_public_url or not this_node_id:
-            print(f"[DEBUG] 公网地址或节点ID未配置，返回本地链接")
+            logger.debug(f"公网地址或节点ID未配置，返回本地链接")
             return jsonify({
                 'success': True,
                 'share_url': f'/share/{token}',
@@ -140,7 +136,7 @@ def create_share():
 
     except Exception as e:
         import traceback
-        print(f"[ERROR] 分享失败: {e}")
+        logger.error(f"分享失败: {e}")
         traceback.print_exc()
         return jsonify({"error": str(e)}), 500
 
@@ -149,8 +145,6 @@ def create_share():
 @permission_required('readonly')
 def create_collab_share():
     """创建协作编辑分享链接"""
-    from config import runtime_config  # 动态获取最新配置
-
     data = request.get_json()
     file_path = data.get('file_path', '')
     guest_prefix = data.get('guest_prefix', '访客')
@@ -169,8 +163,7 @@ def create_collab_share():
 
     guest_name = f"{guest_prefix}_{secrets.token_hex(3)}"
 
-    # 动态获取节点ID和公网地址
-    node_id = runtime_config.this_node_id or _ctx['THIS_NODE_ID']
+    node_id = runtime_config.this_node_id
     proxy_base = f"/proxy/node/{node_id}" if node_id else ""
 
     if runtime_config.nas_center_public_url:
@@ -278,7 +271,7 @@ def access_share(token):
         try:
             data = decode_from_dict(shard_dict, meta)
         except Exception as e:
-            print(f"[ERROR] Share link decode failed for {name}: {e}")
+            logger.error(f"Share link decode failed for {name}: {e}")
             return "文件解码失败，请检查后台日志", 500
 
         if meta.get("sha256") and hashlib.sha256(data).hexdigest() != meta.get("sha256"):
@@ -298,7 +291,7 @@ def access_share(token):
 
             return send_file(actual_path, as_attachment=True, download_name=filename)
         except Exception as e:
-            print(f"[ERROR] 空间池分享失败: {e}")
+            logger.error(f"空间池分享失败: {e}")
             return "文件访问失败", 500
 
     # 分支 3: 物理磁盘

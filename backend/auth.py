@@ -1,11 +1,11 @@
-
+import logging
 from flask import request, jsonify, session, g
 from functools import wraps
 import jwt
-from datetime import datetime, timedelta
 
-# 节点与管理端共用此密钥。
-ACCESS_TOKEN_SECRET = 'your-access-token-secret-key'
+from config import ACCESS_TOKEN_SECRET
+
+logger = logging.getLogger(__name__)
 
 
 def verify_access_token(token):
@@ -17,13 +17,13 @@ def verify_access_token(token):
         payload = jwt.decode(token, ACCESS_TOKEN_SECRET, algorithms=['HS256'])
         return payload
     except jwt.ExpiredSignatureError:
-        print("[AUTH] 令牌已过期")
+        logger.info("[AUTH] 令牌已过期")
         return None
     except jwt.InvalidTokenError as e:
-        print(f"[AUTH] 令牌无效: {e}")
+        logger.info(f"[AUTH] 令牌无效: {e}")
         return None
     except Exception as e:
-        print(f"[AUTH] 验证令牌时出错: {e}")
+        logger.info(f"[AUTH] 验证令牌时出错: {e}")
         return None
 
 
@@ -91,7 +91,6 @@ def init_auth(app):
     @app.route('/api/login', methods=['POST'])
     def login():
         """本地登录接口"""
-        from flask import current_app
         data = request.json
         username = data.get('username')
         password = data.get('password')
@@ -152,4 +151,4 @@ def init_auth(app):
             })
         return jsonify({'user': None}), 401
 
-    print("[AUTH] 认证系统初始化完成")
+    logger.info("[AUTH] 认证系统初始化完成")

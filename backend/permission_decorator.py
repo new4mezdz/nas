@@ -1,7 +1,11 @@
-
+import logging
 from functools import wraps
 from flask import session, jsonify, request, g
 import requests
+
+from config import runtime_config
+
+logger = logging.getLogger(__name__)
 
 # 定义权限级别
 PERM_READONLY = 1
@@ -13,10 +17,6 @@ PERMISSION_MAP = {
     'readwrite': PERM_READWRITE,
     'fullcontrol': PERM_FULLCONTROL
 }
-
-# 这些配置应该与 app.py 中的配置一致
-NAS_CENTER_API_URL = "http://127.0.0.1:8080"
-NAS_SHARED_SECRET = "your-shared-secret-key"
 
 
 def check_permission_level(user_permission, required_permission):
@@ -37,9 +37,9 @@ def verify_user_permission_from_center(username):
     """
     try:
         response = requests.post(
-            f"{NAS_CENTER_API_URL}/api/internal/get-user-permission",
+            f"{runtime_config.nas_center_api_url}/api/internal/get-user-permission",
             json={'username': username},
-            headers={'X-NAS-Secret': NAS_SHARED_SECRET},
+            headers={'X-NAS-Secret': runtime_config.nas_shared_secret},
             timeout=3
         )
 
@@ -51,7 +51,7 @@ def verify_user_permission_from_center(username):
             }
         return None
     except Exception as e:
-        print(f"[ERROR] 向管理端查询权限失败: {e}")
+        logger.error(f"向管理端查询权限失败: {e}")
         return None
 
 
@@ -64,7 +64,7 @@ def permission_required(required_permission):
         @wraps(f)
         def decorated_function(*args, **kwargs):
             secret = request.headers.get('X-NAS-Secret')
-            if secret == NAS_SHARED_SECRET:
+            if secret == runtime_config.nas_shared_secret:
                 # 管理端已验证过用户登录和权限，直接放行
                 return f(*args, **kwargs)
 

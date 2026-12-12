@@ -1,5 +1,3 @@
-# tasks/__init__.py
-# -*- coding: utf-8 -*-
 """
 后台任务模块
 """

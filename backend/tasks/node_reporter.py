@@ -1,5 +1,3 @@
-# tasks/node_reporter.py
-# -*- coding: utf-8 -*-
 """
 节点上报后台任务
 - 向管理端注册节点
@@ -7,12 +5,15 @@
 - 定期获取管理端配置
 """
 
+import logging
 import time
 import threading
 import requests
 import psutil
 
 from config import runtime_config, NODE_CONFIG_PATH, FLASK_PORT
+
+logger = logging.getLogger(__name__)
 
 
 def load_node_config():
@@ -51,47 +52,59 @@ def collect_disks():
 
 
 def register_to_master():
-    """客户端启动时主动向主控端注册"""
-    try:
-        # 从配置文件读取IP和端口
-        node_config = load_node_config()
-        
-        if node_config and 'ip' in node_config:
-            local_ip = node_config['ip']
-            local_port = node_config.get('port', FLASK_PORT)
-            print(f"[使用配置] IP={local_ip}, Port={local_port}")
-        else:
-            print("⚠️  警告：node_config.json 中未配置 'ip' 字段")
-            import socket
-            hostname = socket.gethostname()
-            local_ip = socket.gethostbyname(hostname)
-            local_port = FLASK_PORT
-            print(f"⚠️  自动获取的IP可能不准确: {local_ip}")
-        
-        data = {
-            "node_id": runtime_config.this_node_id,
-            "ip": local_ip,
-            "port": local_port,
-            "status": "online"
-        }
-        
-        res = requests.post(
-            f"{runtime_config.nas_center_api_url}/api/nodes/register",
-            json=data,
-            headers={'X-NAS-Secret': runtime_config.nas_shared_secret},
-            timeout=5
-        )
-        
-        if res.status_code == 200:
-            print(f"[注册成功] 节点ID={runtime_config.this_node_id}")
-            # 启动磁盘上报线程
-            threading.Thread(target=report_disks, daemon=True).start()
-        else:
-            print(f"[注册失败] 管理端返回状态 {res.status_code}: {res.text}")
-    except Exception as e:
-        print(f"[注册异常] 无法连接管理端: {e}")
-        import traceback
-        traceback.print_exc()
+    """客户端启动时主动向主控端注册（带重试）"""
+    max_retries = 30  # 最多重试30次
+
+    for i in range(max_retries):
+        try:
+            # 从配置文件读取IP和端口
+            node_config = load_node_config()
+
+            if node_config and 'ip' in node_config:
+                local_ip = node_config['ip']
+                local_port = node_config.get('port', FLASK_PORT)
+                logger.info(f"[使用配置] IP={local_ip}, Port={local_port}")
+            else:
+                logger.warning("node_config.json 中未配置 'ip' 字段")
+                import socket
+                hostname = socket.gethostname()
+                local_ip = socket.gethostbyname(hostname)
+                local_port = FLASK_PORT
+                logger.warning(f"自动获取的IP可能不准确: {local_ip}")
+
+            data = {
+                "node_id": runtime_config.this_node_id,
+                "ip": local_ip,
+                "port": local_port,
+                "status": "online"
+            }
+
+            res = requests.post(
+                f"{runtime_config.nas_center_api_url}/api/nodes/register",
+                json=data,
+                headers={'X-NAS-Secret': runtime_config.nas_shared_secret},
+                timeout=5
+            )
+
+            if res.status_code == 200:
+                logger.info(f"[注册成功] 节点ID={runtime_config.this_node_id}")
+                # 启动磁盘上报线程
+                threading.Thread(target=report_disks, daemon=True).start()
+                return True
+            else:
+                logger.warning(f"[注册失败] 管理端返回状态 {res.status_code}: {res.text}")
+
+        except requests.ConnectionError:
+            logger.warning(f"[注册失败] 无法连接管理端... ({i + 1}/{max_retries})")
+        except Exception as e:
+            logger.error(f"[注册异常] {e}")
+
+        if i < max_retries - 1:
+            logger.info(f"将在 10 秒后重试...")
+            time.sleep(10)
+
+    logger.error("注册失败，已达最大重试次数")
+    return False
 
 
 def report_disks():
@@ -108,9 +121,9 @@ def report_disks():
                 headers={'X-NAS-Secret': runtime_config.nas_shared_secret},
                 timeout=5
             )
-            print(f"[节点上报] {runtime_config.this_node_id}: {res.status_code}")
+            logger.info(f"[节点上报] {runtime_config.this_node_id}: {res.status_code}")
         except Exception as e:
-            print(f"[节点上报失败] {e}")
+            logger.warning(f"[节点上报失败] {e}")
         time.sleep(60)
 
 
@@ -120,7 +133,7 @@ def fetch_nas_center_config():
     """
     target_url = f"{runtime_config.nas_center_api_url}/api/ngrok-url"
     
-    print(f"🔗  正在从管理端 {runtime_config.nas_center_api_url} 获取公网地址...")
+    logger.info(f"正在从管理端 {runtime_config.nas_center_api_url} 获取公网地址...")
     
     max_retries = 30  # 最多重试30次 (约5分钟)
     for i in range(max_retries):
@@ -131,23 +144,23 @@ def fetch_nas_center_config():
                 data = response.json()
                 if data.get('url'):
                     runtime_config.nas_center_public_url = data['url']
-                    print(f"✅  成功获取公网地址: {runtime_config.nas_center_public_url}")
+                    logger.info(f"成功获取公网地址: {runtime_config.nas_center_public_url}")
                     return True
                 else:
-                    print(f"⚠️  管理端返回了数据，但缺少 'url' 字段。")
+                    logger.warning(f"管理端返回了数据，但缺少 'url' 字段。")
             else:
-                print(f"⚠️  管理端返回状态 {response.status_code}。")
+                logger.warning(f"管理端返回状态 {response.status_code}。")
                 
         except requests.ConnectionError:
-            print(f"🔌  无法连接到管理端... ({i + 1}/{max_retries})")
+            logger.warning(f"无法连接到管理端... ({i + 1}/{max_retries})")
         except Exception as e:
-            print(f"❌  获取配置时发生错误: {e}")
+            logger.error(f"获取配置时发生错误: {e}")
         
         if i < max_retries - 1:
-            print(f"   将在 10 秒后重试...")
+            logger.info(f"将在 10 秒后重试...")
             time.sleep(10)
     
-    print("❌  获取管理端配置失败。公网分享功能将不可用。")
+    logger.error("获取管理端配置失败。公网分享功能将不可用。")
     return False
 
 
@@ -158,12 +171,4 @@ def update_nas_center_url_periodically():
         try:
             fetch_nas_center_config()
         except Exception as e:
-            print(f"⚠️ 更新管理端地址失败: {e}")
-
-
-def start_reporter_threads():
-    """启动所有上报相关的后台线程"""
-    # 启动定期更新公网地址线程
-    update_thread = threading.Thread(target=update_nas_center_url_periodically, daemon=True)
-    update_thread.start()
-    print("✅  已启动公网地址定期更新任务(每5分钟)")
+            logger.warning(f"更新管理端地址失败: {e}")

@@ -1,26 +1,28 @@
-# app.py
-# -*- coding: utf-8 -*-
-"""
-NAS 客户端主程序 (精简重构版)
-路由已拆分到 routes/ 目录
-"""
+"""NAS 节点端入口。
 
-# ===== 标准库 =====
-import os
-import sys
-import json
-import time
+业务接口都在 routes/ 下，这里负责创建应用、注册蓝图，以及启动硬件监控和 LibreOffice。
+"""
 import glob
+import logging
+import os
+import re
+import shutil
 import subprocess
+import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
-from datetime import datetime, timedelta
+
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s %(levelname)s [%(name)s] %(message)s',
+    datefmt='%H:%M:%S',
+)
+logger = logging.getLogger(__name__)
 
 
-# ==================== 管理员权限检查（必须在最开始） ====================
 def is_admin():
-    """检查是否以管理员权限运行"""
     try:
         import ctypes
         return ctypes.windll.shell32.IsUserAnAdmin()
@@ -29,7 +31,7 @@ def is_admin():
 
 
 def run_as_admin(script_path):
-    """请求管理员权限并重新启动脚本"""
+    """通过 UAC 以管理员身份重新启动本脚本。"""
     try:
         import ctypes
         result = ctypes.windll.shell32.ShellExecuteW(
@@ -37,46 +39,31 @@ def run_as_admin(script_path):
         )
         return result > 32
     except Exception as e:
-        print(f"请求管理员权限失败: {e}")
+        logger.error('请求管理员权限失败: %s', e)
         return False
 
 
-# 检查失败时先尝试以管理员身份重启，避免重复初始化应用。
-if __name__ == '__main__' and os.name == 'nt':
-    if not is_admin():
-        print('🔐  程序需要管理员权限，正在请求...')
-        print('    请在 UAC 对话框中点击"是"')
-        if run_as_admin(' '.join(sys.argv)):
-            print('✅  程序即将以管理员权限重启...')
-            sys.exit(0)
-        else:
-            print('⚠️  未能获取管理员权限，部分功能可能受限')
-            print('    建议右键点击程序 -> "以管理员身份运行"')
-            # 继续运行，但某些功能可能不可用
+# 没有管理员权限时先申请提权并重启，放在导入业务模块之前，避免重复初始化。
+if __name__ == '__main__' and os.name == 'nt' and not is_admin():
+    logger.info('程序需要管理员权限，正在请求，请在 UAC 对话框中点击"是"')
+    if run_as_admin(' '.join(sys.argv)):
+        logger.info('程序即将以管理员权限重启...')
+        sys.exit(0)
+    logger.warning('未能获取管理员权限，部分功能可能受限，建议右键程序选择"以管理员身份运行"')
 
-# ===== 第三方库 =====
 import requests
-from flask import (
-    Flask, request, jsonify, send_file, send_from_directory,
-    g, make_response, session
-)
+from flask import Flask, request, jsonify, send_from_directory, g, make_response
 from flask_socketio import SocketIO
 
-# ===== 项目模块 =====
-from common import get_db, get_available_drives, _is_ec_volume
+from common import get_db
 from auth import init_auth
 from permission_decorator import permission_required
-
-# EC 纠删码
 from ec_engine.rs_systematic import encode as rs_encode
-
-# 存储池 & 加密
 import Storage_pool
 from encryption import EncryptionManager
-
 from config import (
     BACKEND_DIR, EC_CFG_PATH, EC_IDX_PATH, ENCRYPTION_CFG_PATH,
-    NODE_CONFIG_PATH, FLASK_PORT, OHM_PORT, FlaskConfig,
+    FLASK_HOST, FLASK_PORT, OHM_PORT, FlaskConfig,
     runtime_config, SOFFICE_PATH
 )
 from services import load_json, save_json, decode_from_dict
@@ -87,24 +74,17 @@ from tasks import (
 )
 from tasks.node_reporter import load_node_config, save_node_config
 
-# ==================== Flask 应用初始化 ====================
 app = Flask(__name__, static_folder="../static", static_url_path="/static")
 app.config.from_object(FlaskConfig)
 
 init_auth(app)
 
 socketio = SocketIO(app, cors_allowed_origins="*", async_mode='eventlet')
-
-# 注册 WebSocket 事件
 init_collaboration_events(socketio)
 
 encryption_manager = EncryptionManager(config_path=ENCRYPTION_CFG_PATH)
 
-# 预览会话存储
-preview_sessions = {}
 
-
-# ==================== 数据库初始化 ====================
 @app.teardown_appcontext
 def close_db(error):
     db = g.pop('db', None)
@@ -174,13 +154,12 @@ with app.app_context():
     init_user_data_tables()
     init_collab_share_table()
 
-# ==================== 导入路由蓝图 ====================
 from routes import (
-    user_bp, init_user_routes,
+    user_bp,
     system_bp, init_system_routes,
     setup_bp, init_setup_routes,
-    auth_bp, init_auth_routes,
-    admin_bp, init_admin_routes,
+    auth_bp,
+    admin_bp,
     share_bp, init_share_routes,
     encryption_bp, init_encryption_routes,
     pool_bp, init_pool_routes,
@@ -188,50 +167,27 @@ from routes import (
     file_bp, init_file_routes,
 )
 
-# 兼容旧的文件管理蓝图
+# 旧版文件管理接口
 from filemanager import file_bp as filemanager_bp
 
 
-# ==================== 路由初始化函数 ====================
 def init_all_routes():
-    """
-    初始化所有路由模块的依赖
-    加载 runtime_config 后再初始化路由。
-    """
-    print(f"[DEBUG] 初始化路由，管理端地址: {runtime_config.nas_center_api_url}")
-
+    """把各路由模块要用的对象注入进去。"""
     init_system_routes(
         load_json=load_json,
         ec_cfg_path=EC_CFG_PATH,
         load_node_config=load_node_config,
-        this_node_id=runtime_config.this_node_id,
-        center_public_url=runtime_config.nas_center_public_url,
-        center_api_url=runtime_config.nas_center_api_url,
         encryption_manager=encryption_manager
     )
 
     init_setup_routes(
         save_node_config=save_node_config,
-        load_node_config=load_node_config,
-        flask_port=FLASK_PORT
-    )
-
-    init_auth_routes(
-        this_node_id=runtime_config.this_node_id,
-        center_api_url=runtime_config.nas_center_api_url,
-        shared_secret=runtime_config.nas_shared_secret
-    )
-
-    init_admin_routes(
-        center_api_url=runtime_config.nas_center_api_url,
-        shared_secret=runtime_config.nas_shared_secret
+        load_node_config=load_node_config
     )
 
     init_share_routes(
         ec_cfg_path=EC_CFG_PATH,
         ec_idx_path=EC_IDX_PATH,
-        this_node_id=runtime_config.this_node_id,
-        center_public_url=runtime_config.nas_center_public_url,
         load_json=load_json,
         save_json=save_json,
         decode_from_dict=decode_from_dict,
@@ -242,7 +198,6 @@ def init_all_routes():
 
     init_encryption_routes(
         encryption_manager=encryption_manager,
-        shared_secret=runtime_config.nas_shared_secret,
         load_json=load_json,
         save_json=save_json
     )
@@ -255,7 +210,6 @@ def init_all_routes():
     init_ec_routes(
         ec_cfg_path=EC_CFG_PATH,
         ec_idx_path=EC_IDX_PATH,
-        shared_secret=runtime_config.nas_shared_secret,
         load_json=load_json,
         save_json=save_json,
         decode_from_dict=decode_from_dict,
@@ -273,11 +227,8 @@ def init_all_routes():
         storage_pool=Storage_pool
     )
 
-    print("[DEBUG] 路由初始化完成")
-
 
 def register_blueprints():
-    """注册所有蓝图"""
     app.register_blueprint(user_bp)
     app.register_blueprint(system_bp)
     app.register_blueprint(setup_bp)
@@ -291,35 +242,22 @@ def register_blueprints():
     app.register_blueprint(filemanager_bp)
 
 
-# ==================== 代理前缀处理 ====================
 @app.before_request
 def strip_proxy_prefix():
-    """移除代理前缀，使路由正常工作"""
-    import re
-    path = request.path
-    print(f"[DEBUG] 原始请求路径: {path}")
-    # 匹配 /proxy/node/xxx/ 前缀
-    match = re.match(r'^/proxy/node/[^/]+(/.*)', path)
+    """经管理端代理的请求带有 /proxy/node/<节点ID> 前缀，这里去掉。"""
+    match = re.match(r'^/proxy/node/[^/]+(/.*)', request.path)
     if match:
-        new_path = match.group(1)
-        print(f"[DEBUG] 重写路径为: {new_path}")
-        request.environ['PATH_INFO'] = new_path
+        request.environ['PATH_INFO'] = match.group(1)
 
 
-# ==================== 特殊路由（无法移动到蓝图的） ====================
-
-
-# ==================== 帮助文档图片 ====================
 @app.route('/images/help/<path:filename>')
 def serve_help_images(filename):
-    """帮助文档图片"""
     help_images_dir = os.path.join(app.static_folder, 'images', 'help')
     return send_from_directory(help_images_dir, filename)
 
 
 @app.route('/static/pwa/manifest.json')
 def pwa_manifest():
-    """PWA应用清单"""
     manifest_data = {
         "name": "NAS控制面板",
         "short_name": "NAS",
@@ -345,7 +283,6 @@ def pwa_manifest():
 
 @app.route('/static/pwa/sw.js')
 def pwa_service_worker():
-    """PWA Service Worker"""
     response = send_from_directory('../client/pwa', 'sw.js', mimetype='application/javascript')
     response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
     return response
@@ -353,26 +290,23 @@ def pwa_service_worker():
 
 @app.route('/favicon.ico')
 def favicon():
-    """网站图标"""
     return send_from_directory('../static/pwa/icons', 'icon-192.png', mimetype='image/png')
 
 
 @app.route('/api/office/convert-pdf', methods=['GET'])
 @permission_required('readonly')
 def api_convert_to_pdf():
-    """将 Office 文件转换为 PDF 预览"""
+    """用 LibreOffice 把 Office 文件转成 PDF 供预览。"""
     file_path = request.args.get('path', '')
     if not file_path:
         return jsonify({"error": "缺少 path 参数"}), 400
 
-    # 处理池路径
     if file_path.startswith('pool://'):
         try:
             path_part = file_path[7:]
             parts = path_part.split('/', 1)
             volume = parts[0]
             subpath = parts[1] if len(parts) > 1 else ''
-            filename = subpath.split('/')[-1] if '/' in subpath else subpath
             virtual_path = f"{volume}/{subpath}" if subpath else volume
             actual_path = Storage_pool.get_file_path(virtual_path)
         except Exception as e:
@@ -398,7 +332,6 @@ def api_convert_to_pdf():
         with open(pdf_files[0], 'rb') as f:
             pdf_data = f.read()
 
-        import shutil
         shutil.rmtree(temp_dir, ignore_errors=True)
 
         response = make_response(pdf_data)
@@ -411,30 +344,29 @@ def api_convert_to_pdf():
         return jsonify({"error": str(e)}), 500
 
 
-# ==================== 硬件监控启动 ====================
 PROJECT_ROOT = Path(__file__).parent
 OHM_PATH = str(PROJECT_ROOT / 'LibreHardwareMonitor-net472' / 'LibreHardwareMonitor.exe')
 LO_LAUNCHER_PATH = os.path.join(BACKEND_DIR, 'tool', 'LibreOfficePortable', 'LibreOfficePortable.exe')
+DETACHED_PROCESS = 0x00000008
+CREATE_NO_WINDOW = 0x08000000
 
 
 def start_librehardwaremonitor():
-    """启动 LibreHardwareMonitor（权限检查已在程序入口完成）"""
-    print("🌡️  正在启动 LibreHardwareMonitor...")
+    """启动 LibreHardwareMonitor。已经在运行时返回 "already_running"。"""
+    logger.info('正在启动 LibreHardwareMonitor...')
 
-    # 检查是否已在运行
     try:
         response = requests.get(f'http://localhost:{OHM_PORT}/data.json', timeout=2)
         if response.status_code == 200:
-            print("✅  LibreHardwareMonitor 已在运行！")
+            logger.info('LibreHardwareMonitor 已在运行')
             return "already_running"
     except:
         pass
 
     if not os.path.exists(OHM_PATH):
-        print(f"⚠️  LibreHardwareMonitor.exe 未找到: {OHM_PATH}")
+        logger.warning('未找到 LibreHardwareMonitor.exe: %s', OHM_PATH)
         return None
 
-    # 清理旧进程
     try:
         if os.name == 'nt':
             subprocess.run(['taskkill', '/F', '/IM', 'LibreHardwareMonitor.exe'],
@@ -442,24 +374,19 @@ def start_librehardwaremonitor():
     except:
         pass
 
-    # 尝试启动
     try:
-        DETACHED_PROCESS = 0x00000008
-        CREATE_NO_WINDOW = 0x08000000
-        flags = DETACHED_PROCESS | CREATE_NO_WINDOW
-
         ohm_proc = subprocess.Popen(
             [OHM_PATH], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            cwd=os.path.dirname(OHM_PATH), creationflags=flags
+            cwd=os.path.dirname(OHM_PATH), creationflags=DETACHED_PROCESS | CREATE_NO_WINDOW
         )
 
-        # 等待服务就绪
-        for i in range(15):
+        # 网页服务起来要几秒，最多等 15 秒
+        for _ in range(15):
             time.sleep(1)
             try:
                 response = requests.get(f'http://localhost:{OHM_PORT}/data.json', timeout=2)
                 if response.status_code == 200:
-                    print(f"✅  LibreHardwareMonitor 已就绪")
+                    logger.info('LibreHardwareMonitor 已就绪')
                     return ohm_proc
             except:
                 continue
@@ -467,53 +394,42 @@ def start_librehardwaremonitor():
         return ohm_proc
 
     except Exception as e:
-        print(f'❌  LibreHardwareMonitor 启动失败: {e}')
+        logger.error('LibreHardwareMonitor 启动失败: %s', e)
         return None
 
 
 def start_libreoffice_service():
-    """启动 LibreOffice Portable"""
-    print("📄  正在启动 LibreOffice Portable...")
+    logger.info('正在启动 LibreOffice Portable...')
 
-    # 清理旧进程(在启动前)
+    # 先结束上次遗留的进程
     try:
         if os.name == 'nt':
-            subprocess.run(['taskkill', '/F', '/IM', 'LibreOfficePortable.exe'],
-                           check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            subprocess.run(['taskkill', '/F', '/IM', 'soffice.exe'],
-                           check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            subprocess.run(['taskkill', '/F', '/IM', 'soffice.bin'],
-                           check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            time.sleep(0.5)  # 等待进程完全退出
+            for image in ('LibreOfficePortable.exe', 'soffice.exe', 'soffice.bin'):
+                subprocess.run(['taskkill', '/F', '/IM', image],
+                               check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            time.sleep(0.5)
     except:
         pass
 
     if not os.path.exists(LO_LAUNCHER_PATH):
-        print(f"⚠️  LibreOffice Portable 未找到: {LO_LAUNCHER_PATH}")
+        logger.warning('未找到 LibreOffice Portable: %s', LO_LAUNCHER_PATH)
         return None
 
     try:
-        if os.name == 'nt':
-            DETACHED_PROCESS = 0x00000008
-            CREATE_NO_WINDOW = 0x08000000
-            flags = DETACHED_PROCESS | CREATE_NO_WINDOW
-        else:
-            flags = 0
-
         lo_proc = subprocess.Popen(
             [LO_LAUNCHER_PATH],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            creationflags=flags if os.name == 'nt' else 0
+            creationflags=DETACHED_PROCESS | CREATE_NO_WINDOW if os.name == 'nt' else 0
         )
-        print("✅  LibreOffice Portable 已启动")
+        logger.info('LibreOffice Portable 已启动')
         return lo_proc
     except Exception as e:
-        print(f"⚠️  LibreOffice 启动失败: {e}")
+        logger.warning('LibreOffice 启动失败: %s', e)
         return None
 
 
 def verify_master_connection(config):
-    """验证管理端连接"""
+    """向管理端校验共享密钥。True/False 表示通过/不通过，None 表示无法判断。"""
     try:
         resp = requests.post(
             f"{config['master_url']}/api/nodes/verify-secret",
@@ -529,91 +445,74 @@ def verify_master_connection(config):
         return None
 
 
-# ==================== 主程序入口 ====================
 if __name__ == '__main__':
-    print("✅  数据库初始化完成")
-    print("🚀  正在启动文件管理系统...")
-
+    logger.info('正在启动文件管理系统...')
     start_cleanup_thread()
 
     node_config = load_node_config()
     need_setup = False
 
     if not node_config:
-        print("🔧  未找到配置文件，进入首次配置模式...")
+        logger.info('未找到 node_config.json，进入首次配置模式')
         need_setup = True
     else:
-        print("🔍  正在验证管理端连接密钥...")
-        check_result = verify_master_connection(node_config)
-        if check_result is False:
-            print("🚫  密钥验证失败！进入配置模式。")
+        logger.info('正在验证管理端连接密钥...')
+        if verify_master_connection(node_config) is False:
+            logger.warning('密钥验证失败，进入配置模式')
             need_setup = True
 
     if need_setup:
         app.config['SETUP_MODE'] = True
-        init_setup_routes(save_node_config, load_node_config, FLASK_PORT)
+        init_setup_routes(save_node_config, load_node_config)
         register_blueprints()
 
         try:
-            print(f"🔧  配置服务启动在端口: {FLASK_PORT}")
-            print("=" * 50)
-            print(f"🏠  请访问: http://localhost:{FLASK_PORT} 进行配置")
-            print("=" * 50)
-            socketio.run(app, host='0.0.0.0', port=FLASK_PORT, debug=False)
+            logger.info('请访问 http://localhost:%s 完成配置', FLASK_PORT)
+            socketio.run(app, host=FLASK_HOST, port=FLASK_PORT, debug=False)
         except KeyboardInterrupt:
-            print("\n👋  程序正在退出...")
+            logger.info('程序正在退出...')
         except Exception as e:
-            print(f"❌  启动失败: {e}")
+            logger.error('启动失败: %s', e)
 
     else:
-        # 路由初始化时会读取节点配置。
         runtime_config.load_from_node_config(node_config)
-
-        print(f"📡  管理端地址: {runtime_config.nas_center_api_url}")
-        print(f"🆔  节点ID: {runtime_config.this_node_id}")
+        logger.info('管理端地址: %s', runtime_config.nas_center_api_url)
+        logger.info('节点ID: %s', runtime_config.this_node_id)
 
         init_all_routes()
         register_blueprints()
 
         ohm_proc = None
         lo_proc = None
-
-        register_to_master()
-
         try:
             ohm_proc = start_librehardwaremonitor()
             lo_proc = start_libreoffice_service()
-            fetch_nas_center_config()
 
-            # 启动定期更新线程
-            update_thread = threading.Thread(target=update_nas_center_url_periodically, daemon=True)
-            update_thread.start()
-            print("✅  已启动公网地址定期更新任务")
+            # 管理端可能比节点晚启动，注册和获取公网地址都在后台线程里重试
+            threading.Thread(target=register_to_master, daemon=True).start()
+            threading.Thread(target=fetch_nas_center_config, daemon=True).start()
+            threading.Thread(target=update_nas_center_url_periodically, daemon=True).start()
 
-            print(f"🔧  Flask 服务器启动在端口: {FLASK_PORT}")
-            print("=" * 50)
-            print(f"🏠  本地访问: http://localhost:{FLASK_PORT}")
-            print(f"🔗  局域网访问: http://您的IP:{FLASK_PORT}")
+            logger.info('本地访问: http://localhost:%s', FLASK_PORT)
+            logger.info('局域网访问: http://<本机IP>:%s', FLASK_PORT)
             if ohm_proc:
-                print(f"🌡️  硬件监控: http://localhost:{OHM_PORT}")
+                logger.info('硬件监控: http://localhost:%s', OHM_PORT)
             if lo_proc:
-                print(f"📄  文档预览: LibreOffice 已就绪")
-            print("=" * 50)
+                logger.info('文档预览: LibreOffice 已就绪')
 
-            socketio.run(app, host='0.0.0.0', port=FLASK_PORT, debug=False)
+            socketio.run(app, host=FLASK_HOST, port=FLASK_PORT, debug=False)
 
         except KeyboardInterrupt:
-            print("\n👋  程序正在退出...")
+            logger.info('程序正在退出...')
         except Exception as e:
-            print(f"❌  启动失败: {e}")
+            logger.error('启动失败: %s', e)
         finally:
-            print("\n🛑  正在清理...")
-
+            logger.info('正在清理...')
             if ohm_proc and ohm_proc != "already_running":
                 try:
                     ohm_proc.terminate()
                     ohm_proc.wait(timeout=5)
-                    print("   ✅  LibreHardwareMonitor 已关闭")
+                    logger.info('LibreHardwareMonitor 已关闭')
                 except:
                     pass
 
@@ -623,8 +522,8 @@ if __name__ == '__main__':
                     if os.name == 'nt':
                         subprocess.run(['taskkill', '/F', '/IM', 'soffice.bin'],
                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                    print("   ✅  LibreOffice 已关闭")
+                    logger.info('LibreOffice 已关闭')
                 except:
                     pass
 
-            print("✅  清理完成")
+            logger.info('清理完成')

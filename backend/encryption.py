@@ -1,10 +1,12 @@
-# backend/encryption.py (V2 - Per-Disk Encryption)
+import logging
 import os
 import json
 import hashlib
 from utils import _norm_abs
 
-# ===== 异常类 =====
+logger = logging.getLogger(__name__)
+
+# 异常类
 class EncryptionError(Exception):
     pass
 
@@ -17,7 +19,7 @@ class DecryptionError(EncryptionError):
     pass
 
 
-# ===== 全局加密函数 =====
+# 全局加密函数
 def xor_cipher(data: bytes, key: bytes) -> bytes:
     """XOR 加密/解密(对称操作)"""
     key_len = len(key)
@@ -29,17 +31,16 @@ def xor_cipher(data: bytes, key: bytes) -> bytes:
     return bytes(data_array)
 
 
-# ===== 加密管理器类 =====
+# 加密管理器类
 class EncryptionManager:
 
-    # ===== 1. 初始化方法(必须在最前面) =====
     def __init__(self, config_path: str):
         self.config_path = config_path
         self.disk_configs = {}  # 存储每个盘的盐和哈希
         self.unlocked_keys = {}  # 存储已解锁的盘及其内存中的密钥
         self.load_config()
 
-    # ===== 2. 工具方法 =====
+    # 工具方法
     def _load_json(self, path: str, default):
         """加载 JSON 配置文件"""
         try:
@@ -57,15 +58,15 @@ class EncryptionManager:
             with open(self.config_path, "w", encoding="utf-8") as f:
                 json.dump(config, f, indent=2, ensure_ascii=False)
         except Exception as e:
-            print(f"❌ 保存加密配置失败: {e}")
+            logger.error(f"保存加密配置失败: {e}")
 
     def load_config(self):
         """加载每个磁盘的加密配置"""
         config = self._load_json(self.config_path, {})
         self.disk_configs = config.get("disks", {})
-        print(f"🔒 加密管理器已加载,受保护的驱动器: {list(self.disk_configs.keys()) or '无'}")
+        logger.info(f"加密管理器已加载,受保护的驱动器: {list(self.disk_configs.keys()) or '无'}")
 
-    # ===== 3. 磁盘级加密方法 =====
+    # 磁盘级加密方法
     def get_disk_status(self):
         """获取所有已配置磁盘及其锁定状态"""
         status = {}
@@ -109,9 +110,9 @@ class EncryptionManager:
             self.unlocked_keys[norm_drive] = hashlib.pbkdf2_hmac(
                 'sha256', password.encode('utf-8'), salt, 100000, dklen=32
             )
-            print(f"🔓 磁盘 {norm_drive} 已解锁。")
+            logger.info(f"磁盘 {norm_drive} 已解锁。")
             return True
-        print(f"🔑 磁盘 {norm_drive} 的解锁密码错误。")
+        logger.warning(f"磁盘 {norm_drive} 的解锁密码错误。")
         return False
 
     def lock(self, drive_path: str):
@@ -119,7 +120,7 @@ class EncryptionManager:
         norm_drive = _norm_abs(drive_path)
         if norm_drive in self.unlocked_keys:
             del self.unlocked_keys[norm_drive]
-            print(f"🔒 磁盘 {norm_drive} 已锁定。")
+            logger.info(f"磁盘 {norm_drive} 已锁定。")
 
     def read_encrypted_file(self, file_path: str) -> bytes:
         """读取并解密文件"""
@@ -150,7 +151,7 @@ class EncryptionManager:
         with open(file_path, "wb") as f:
             f.write(encrypted_data)
 
-    # ===== 4. 独立文件加密方法(不依赖磁盘配置) =====
+    # 独立文件加密方法(不依赖磁盘配置)
     def encrypt_file_standalone(self, file_path: str, password: str) -> bool:
         """
         对单个文件进行独立加密(使用 XOR)
@@ -183,11 +184,11 @@ class EncryptionManager:
             # 删除原文件
             os.remove(file_path)
 
-            print(f"✅ 文件加密成功: {file_path} -> {encrypted_path}")
+            logger.info(f"文件加密成功: {file_path} -> {encrypted_path}")
             return True
 
         except Exception as e:
-            print(f"❌ 文件加密失败: {e}")
+            logger.error(f"文件加密失败: {e}")
             import traceback
             traceback.print_exc()
             return False
@@ -223,11 +224,11 @@ class EncryptionManager:
             # 删除加密文件
             os.remove(encrypted_path)
 
-            print(f"✅ 文件解密成功: {encrypted_path} -> {decrypted_path}")
+            logger.info(f"文件解密成功: {encrypted_path} -> {decrypted_path}")
             return True
 
         except Exception as e:
-            print(f"❌ 文件解密失败: {e}")
+            logger.error(f"文件解密失败: {e}")
             import traceback
             traceback.print_exc()
             return False
@@ -292,7 +293,7 @@ class EncryptionManager:
             results['errors'].append(f"遍历文件夹失败: {str(e)}")
             return results
 
-    # ===== 5. 磁盘加密(供管理端调用) =====
+    # 磁盘加密(供管理端调用)
     def encrypt_drive(self, drive_path: str, password: str, status_callback=None) -> dict:
         """
         为磁盘启用加密(供管理端调用的包装方法)
@@ -308,31 +309,31 @@ class EncryptionManager:
         try:
             norm_drive = _norm_abs(drive_path)
 
-            # 1. 检查是否已经配置过加密
+            # 检查是否已经配置过加密
             if norm_drive in self.disk_configs:
                 return {
                     "success": False,
                     "error": f"磁盘 {norm_drive} 已启用加密"
                 }
 
-            # 2. 生成盐和哈希
+            # 生成盐和哈希
             salt = os.urandom(32)
             key = hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), salt, 100000, dklen=32)
             password_hash = hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), salt, 100000)
 
-            # 3. 保存配置
+            # 保存配置
             self.disk_configs[norm_drive] = {
                 "password_salt": salt.hex(),
                 "password_hash": password_hash.hex()
             }
             self._save_config()
             self.load_config()
-            print(f"✅ 已为磁盘 {norm_drive} 配置加密")
+            logger.info(f"已为磁盘 {norm_drive} 配置加密")
 
-            # 4. 解锁磁盘(将密钥存入内存)
+            # 解锁磁盘(将密钥存入内存)
             self.unlocked_keys[norm_drive] = key
 
-            # 5. 执行加密
+            # 执行加密
             result = self.encrypt_disk_permanently(norm_drive, key, status_callback)
 
             return {
@@ -361,7 +362,7 @@ class EncryptionManager:
             raise EncryptionError("必须提供有效的加密密钥")
 
         if status_callback:
-            status_callback(norm_drive, f"🚀 磁盘 {norm_drive}：开始加密...", 0)
+            status_callback(norm_drive, f"磁盘 {norm_drive}：开始加密...", 0)
 
         processed_files = 0
         failed_files = []
@@ -374,13 +375,13 @@ class EncryptionManager:
                            not d.startswith('.') and d not in ('node_modules', '__pycache__', '$RECYCLE.BIN')]
                 total_files_to_scan += len([f for f in files if not f.endswith('.encrypted')])
             if status_callback:
-                status_callback(norm_drive, f"🚀 磁盘 {norm_drive}：扫描到 {total_files_to_scan} 个文件，开始加密...",
+                status_callback(norm_drive, f"磁盘 {norm_drive}：扫描到 {total_files_to_scan} 个文件，开始加密...",
                                 0)
         except Exception as e:
-            print(f"扫描文件总数失败: {e}")
+            logger.warning(f"扫描文件总数失败: {e}")
             total_files_to_scan = 0  # 如果扫描失败，则不显示百分比
 
-        # 2. 遍历磁盘上的所有文件
+        # 遍历磁盘上的所有文件
         for root, dirs, files in os.walk(norm_drive):
             dirs[:] = [d for d in dirs if
                        not d.startswith('.') and d not in ('node_modules', '__pycache__', '$RECYCLE.BIN')]
@@ -408,23 +409,23 @@ class EncryptionManager:
                     if status_callback and processed_files % 20 == 0:  # 每处理20个文件报告一次
                         percent = (processed_files / total_files_to_scan * 100) if total_files_to_scan > 0 else 0
                         status_callback(norm_drive,
-                                        f"🔄 磁盘 {norm_drive}：正在加密... ({processed_files} / {total_files_to_scan})",
+                                        f"磁盘 {norm_drive}：正在加密... ({processed_files} / {total_files_to_scan})",
                                         percent)
 
                 except Exception as e:
-                    print(f"  ❌ 加密失败: {file_path}, 错误: {e}")
+                    logger.error(f"加密失败: {file_path}, 错误: {e}")
                     failed_files.append({"path": file_path, "error": str(e)})
 
         if status_callback:
-            status_callback(norm_drive, f"✅ 磁盘 {norm_drive}：加密完成。共处理 {processed_files} 个文件", 100)
+            status_callback(norm_drive, f"磁盘 {norm_drive}：加密完成。共处理 {processed_files} 个文件", 100)
 
-        print(f"✅ 磁盘 {norm_drive} 加密完成。")
+        logger.info(f"磁盘 {norm_drive} 加密完成。")
         return {
             "processed_files": processed_files,
             "failed_files": failed_files
         }
 
-    # ===== 6. 永久解密磁盘 =====
+    # 永久解密磁盘
     def decrypt_disk_permanently(self, drive_path: str, password: str, status_callback=None) -> dict:
         """
         永久解密一个磁盘上的所有文件。
@@ -432,21 +433,21 @@ class EncryptionManager:
         """
         norm_drive = _norm_abs(drive_path)
 
-        # 1. 验证密码并获取密钥
+        # 验证密码并获取密钥
         if not self.unlock(norm_drive, password):
             self.lock(norm_drive)  # 确保锁上
             if status_callback:
-                status_callback(norm_drive, f"❌ 磁盘 {norm_drive}：密码错误", -1)
+                status_callback(norm_drive, f"磁盘 {norm_drive}：密码错误", -1)
             raise ValueError("密码错误")
 
         key = self.unlocked_keys.get(norm_drive)
         if not key:
             if status_callback:
-                status_callback(norm_drive, f"❌ 磁盘 {norm_drive}：无法获取密钥", -1)
+                status_callback(norm_drive, f"磁盘 {norm_drive}：无法获取密钥", -1)
             raise EncryptionError("无法获取密钥,即使密码正确")
 
         if status_callback:
-            status_callback(norm_drive, f"🚀 磁盘 {norm_drive}：开始解密...", 0)
+            status_callback(norm_drive, f"磁盘 {norm_drive}：开始解密...", 0)
 
         processed_files = 0
         failed_files = []
@@ -459,13 +460,13 @@ class EncryptionManager:
                            not d.startswith('.') and d not in ('node_modules', '__pycache__', '$RECYCLE.BIN')]
                 total_files_to_scan += len([f for f in files if not f.endswith('.encrypted')])
             if status_callback:
-                status_callback(norm_drive, f"🚀 磁盘 {norm_drive}：扫描到 {total_files_to_scan} 个文件，开始解密...",
+                status_callback(norm_drive, f"磁盘 {norm_drive}：扫描到 {total_files_to_scan} 个文件，开始解密...",
                                 0)
         except Exception as e:
-            print(f"扫描文件总数失败: {e}")
+            logger.warning(f"扫描文件总数失败: {e}")
             total_files_to_scan = 0
 
-        # 2. 遍历磁盘上的所有文件
+        # 遍历磁盘上的所有文件
         for root, dirs, files in os.walk(norm_drive):
             dirs[:] = [d for d in dirs if
                        not d.startswith('.') and d not in ('node_modules', '__pycache__', '$RECYCLE.BIN')]
@@ -490,26 +491,26 @@ class EncryptionManager:
                     if status_callback and processed_files % 20 == 0:
                         percent = (processed_files / total_files_to_scan * 100) if total_files_to_scan > 0 else 0
                         status_callback(norm_drive,
-                                        f"🔄 磁盘 {norm_drive}：正在解密... ({processed_files} / {total_files_to_scan})",
+                                        f"磁盘 {norm_drive}：正在解密... ({processed_files} / {total_files_to_scan})",
                                         percent)
 
                 except Exception as e:
-                    print(f"  ❌ 解密失败: {file_path}, 错误: {e}")
+                    logger.error(f"解密失败: {file_path}, 错误: {e}")
                     failed_files.append(file_path)
 
-        # 3. 操作完成后,立即将密钥从内存中移除
+        # 操作完成后,立即将密钥从内存中移除
         self.lock(norm_drive)
 
         if norm_drive in self.disk_configs:
             del self.disk_configs[norm_drive]
             self._save_config()
-            print(f"🗑️  已删除磁盘 {norm_drive} 的加密配置")
+            logger.info(f"已删除磁盘 {norm_drive} 的加密配置")
             self.load_config()
 
         if status_callback:
-            status_callback(norm_drive, f"✅ 磁盘 {norm_drive}：解密完成。共处理 {processed_files} 个文件", 100)
+            status_callback(norm_drive, f"磁盘 {norm_drive}：解密完成。共处理 {processed_files} 个文件", 100)
 
-        print(f"✅ 磁盘 {norm_drive} 解密完成。")
+        logger.info(f"磁盘 {norm_drive} 解密完成。")
         return {
             "processed_files": processed_files,
             "failed_files": failed_files
@@ -523,12 +524,12 @@ class EncryptionManager:
         加密整个存储池
         """
         try:
-            # 1. 生成池级别的盐和密钥
+            # 生成池级别的盐和密钥
             salt = os.urandom(32)
             key = hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), salt, 100000, dklen=32)
             password_hash = hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), salt, 100000)
 
-            # 2. 保存池加密配置
+            # 保存池加密配置
             pool_key = f"pool:{pool_name}"
             self.disk_configs[pool_key] = {
                 "password_salt": salt.hex(),
@@ -538,7 +539,7 @@ class EncryptionManager:
             self._save_config()
             self.unlocked_keys[pool_key] = key
 
-            # 3. 获取磁盘列表，加密 .pool 目录下所有文件
+            # 获取磁盘列表，加密 .pool 目录下所有文件
             disks = pool_config.get('disks', [])
             processed = 0
             failed = []
@@ -574,12 +575,12 @@ class EncryptionManager:
         加密单个逻辑卷
         """
         try:
-            # 1. 生成卷级别的盐和密钥
+            # 生成卷级别的盐和密钥
             salt = os.urandom(32)
             key = hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), salt, 100000, dklen=32)
             password_hash = hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), salt, 100000)
 
-            # 2. 保存卷加密配置
+            # 保存卷加密配置
             volume_key = f"volume:{volume_name}"
             self.disk_configs[volume_key] = {
                 "password_salt": salt.hex(),
@@ -589,7 +590,7 @@ class EncryptionManager:
             self._save_config()
             self.unlocked_keys[volume_key] = key
 
-            # 3. 遍历所有磁盘，加密该卷的文件夹
+            # 遍历所有磁盘，加密该卷的文件夹
             disks = disks or []
             processed = 0
             failed = []
@@ -722,7 +723,7 @@ class EncryptionManager:
         """解锁存储池或逻辑卷"""
         config = self.disk_configs.get(key)
         if not config:
-            print(f"🔑 {key} 未配置加密")
+            logger.info(f"{key} 未配置加密")
             return False
 
         salt = bytes.fromhex(config.get("password_salt", ''))
@@ -735,7 +736,7 @@ class EncryptionManager:
             self.unlocked_keys[key] = hashlib.pbkdf2_hmac(
                 'sha256', password.encode('utf-8'), salt, 100000, dklen=32
             )
-            print(f"🔓 {key} 已解锁")
+            logger.info(f"{key} 已解锁")
             return True
-        print(f"🔑 {key} 密码错误")
+        logger.warning(f"{key} 密码错误")
         return False

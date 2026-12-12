@@ -1,11 +1,12 @@
-# sockets/collaboration.py
-# -*- coding: utf-8 -*-
 """
 文档协作 WebSocket 事件处理
 """
 
+import logging
 from flask import request
 from flask_socketio import emit, join_room, leave_room
+
+logger = logging.getLogger(__name__)
 
 # 存储每个文档的在线用户
 # 格式: {doc_id: {sid: {username, avatar}, ...}}
@@ -46,7 +47,7 @@ def init_collaboration_events(socketio):
         
         broadcast_users(doc_id)
         
-        print(f"[协作] {username} 加入文档 {doc_id}，当前 {len(doc_users[doc_id])} 人")
+        logger.info(f"[协作] {username} 加入文档 {doc_id}，当前 {len(doc_users[doc_id])} 人")
     
     
     @socketio.on('leave_doc')
@@ -60,7 +61,7 @@ def init_collaboration_events(socketio):
             user_info = doc_users[doc_id].pop(request.sid)
             username = user_info['username'] if isinstance(user_info, dict) else user_info
             broadcast_users(doc_id)
-            print(f"[协作] {username} 离开文档 {doc_id}")
+            logger.info(f"[协作] {username} 离开文档 {doc_id}")
     
     
     @socketio.on('disconnect')
@@ -96,4 +97,4 @@ def init_collaboration_events(socketio):
             'color': data.get('color')
         }, room=doc_id, include_self=False)
     
-    print("[SOCKETS] 协作 WebSocket 事件注册完成")
+    logger.info("[SOCKETS] 协作 WebSocket 事件注册完成")

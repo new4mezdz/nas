@@ -1,4 +1,4 @@
-# routes/encryption_routes.py
+import logging
 import os
 import json
 import hashlib
@@ -7,7 +7,10 @@ from flask import Blueprint, request, jsonify, current_app
 
 from common import get_available_drives, get_actual_file_path, is_path_allowed
 from utils import _norm_abs
+from config import runtime_config
 from permission_decorator import permission_required
+
+logger = logging.getLogger(__name__)
 
 encryption_bp = Blueprint('encryption', __name__)
 
@@ -17,20 +20,18 @@ encryption_tasks_status = {}
 # 外部依赖
 _ctx = {
     'encryption_manager': None,
-    'NAS_SHARED_SECRET': None,
     'load_json': None,
     'save_json': None,
 }
 
 
-def init_encryption_routes(encryption_manager, shared_secret, load_json, save_json):
+def init_encryption_routes(encryption_manager, load_json, save_json):
     _ctx['encryption_manager'] = encryption_manager
-    _ctx['NAS_SHARED_SECRET'] = shared_secret
     _ctx['load_json'] = load_json
     _ctx['save_json'] = save_json
 
 
-# ========== 文件级加密 ==========
+# 文件级加密
 
 @encryption_bp.route('/api/file/encrypt', methods=['POST'])
 @permission_required('fullcontrol')
@@ -122,7 +123,7 @@ def decrypt_file_api():
         return jsonify({'error': f'解密失败: {str(e)}'}), 500
 
 
-# ========== 磁盘级加密 ==========
+# 磁盘级加密
 
 @encryption_bp.route('/api/encryption/status', methods=['GET'])
 @permission_required('fullcontrol')
@@ -224,11 +225,11 @@ def decrypt_disk_permanently_api():
                         del config["disks"][drive_key]
                         save_json(config_path, config)
                         encryption_manager.load_config()
-                        print(f"🎉 已从加密配置中移除磁盘 {drive_path}")
+                        logger.info(f"已从加密配置中移除磁盘 {drive_path}")
 
             except Exception as e:
-                print(f"后台解密任务失败: {e}")
-                update_status_callback(drive_key, f"❌ {drive_path}：解密失败: {e}", -1)
+                logger.warning(f"后台解密任务失败: {e}")
+                update_status_callback(drive_key, f"{drive_path}：解密失败: {e}", -1)
 
     thread = threading.Thread(target=background_task, args=(current_app._get_current_object(), drive, norm_drive, password))
     thread.start()
@@ -317,7 +318,7 @@ def set_encryption_password():
                             status_callback=lambda d, m, p: update_status_callback(norm_drive, m, p)
                         )
                     except Exception as e:
-                        update_status_callback(norm_drive, f"❌ {original_drive_path}：加密失败: {e}", -1)
+                        update_status_callback(norm_drive, f"{original_drive_path}：加密失败: {e}", -1)
 
         thread_app_context = current_app.app_context()
         thread = threading.Thread(target=background_task, args=(thread_app_context, keys_for_encryption))
@@ -358,13 +359,13 @@ def add_encrypted_drive():
         return jsonify({'error': '该磁盘已在加密列表中'}), 409
 
 
-# ========== 管理端内部调用接口 ==========
+# 管理端内部调用接口
 
 @encryption_bp.route('/api/internal/encryption/encrypt-disk', methods=['POST'])
 def internal_encrypt_disk():
     """供管理端调用：启用磁盘加密"""
     secret = request.headers.get('X-NAS-Secret')
-    if secret != _ctx['NAS_SHARED_SECRET']:
+    if secret != runtime_config.nas_shared_secret:
         return jsonify({"error": "权限不足"}), 403
 
     data = request.get_json()
@@ -389,7 +390,7 @@ def internal_encrypt_disk():
 def internal_unlock_disk():
     """供管理端调用：远程解锁磁盘"""
     secret = request.headers.get('X-NAS-Secret')
-    if secret != _ctx['NAS_SHARED_SECRET']:
+    if secret != runtime_config.nas_shared_secret:
         return jsonify({"error": "权限不足"}), 403
 
     data = request.get_json()
@@ -412,7 +413,7 @@ def internal_unlock_disk():
 def internal_decrypt_disk():
     """供管理端调用：永久解密磁盘"""
     secret = request.headers.get('X-NAS-Secret')
-    if secret != _ctx['NAS_SHARED_SECRET']:
+    if secret != runtime_config.nas_shared_secret:
         return jsonify({"error": "权限不足"}), 403
 
     data = request.get_json()
@@ -445,7 +446,7 @@ def internal_decrypt_disk():
 def internal_lock_disk():
     """供管理端调用：锁定磁盘"""
     secret = request.headers.get('X-NAS-Secret')
-    if secret != _ctx['NAS_SHARED_SECRET']:
+    if secret != runtime_config.nas_shared_secret:
         return jsonify({"error": "权限不足"}), 403
 
     data = request.get_json()
@@ -469,7 +470,7 @@ def internal_lock_disk():
 def internal_change_password():
     """供管理端调用：修改磁盘加密密码"""
     secret = request.headers.get('X-NAS-Secret')
-    if secret != _ctx['NAS_SHARED_SECRET']:
+    if secret != runtime_config.nas_shared_secret:
         return jsonify({"error": "权限不足"}), 403
 
     data = request.get_json()
